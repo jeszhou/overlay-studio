@@ -4,9 +4,9 @@
 
 [English](README.en.md) · [项目首页](https://jeszhou.github.io/overlay-studio/) · [版本与下载](https://github.com/jeszhou/overlay-studio/releases)
 
-![透明动效卡叠放在剪辑时间轴上](docs/hero.webp)
+[![Overlay Studio 免费版 · 透明动效编辑台](docs/share.png)](https://jeszhou.github.io/overlay-studio/)
 
-把带时间码的字幕变成可编辑的动效编排。在本地编辑台调整 20 张内置动效卡，导出透明 MOV 或 WebM，再叠到剪映等剪辑软件的原片上。
+把带时间码的字幕变成可编辑的动效编排。在本地编辑台调整 25 张内置动效卡，导出透明 MOV 或 WebM，再叠到剪映等剪辑软件的原片上。
 
 ## 快速开始
 
@@ -41,7 +41,7 @@
 
 ## 版本与维护
 
-- [更新日志](CHANGELOG.md) · [更新指南](更新指南.md) · [候选发布说明](https://jeszhou.github.io/overlay-studio/releases.html)
+- [更新日志](CHANGELOG.md) · [更新指南](更新指南.md) · [版本发布说明](https://jeszhou.github.io/overlay-studio/releases.html)
 - [版本比较](https://jeszhou.github.io/overlay-studio/versions.html) · [官网购买 Pro](https://www.overlaystudio.cn/purchase/#checkout)
 - 发行维护者在仓库根目录运行 `python3 scripts/package-release.py --ref HEAD --output ../overlay-free-release`。源码 ZIP 用于本地安装和导出，dist ZIP 用于静态前端预览。修改构建输入后，先暂存准备发行的源码，再在 `motion-playground` 运行 `npm run build:manifest`，核对清单后随源码一起提交。
 

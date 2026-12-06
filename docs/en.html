@@ -4,10 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Give AI a timestamped transcript to arrange 20 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.">
+  <meta name="description" content="Give AI a timestamped transcript to arrange 25 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.">
   <title>Overlay Studio · Free motion graphics editor</title>
   <link rel="alternate" hreflang="zh-CN" href="./index.html">
   <link rel="alternate" hreflang="en" href="./en.html">
+  <meta name="theme-color" content="#09090a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Overlay Studio · Free motion graphics editor">
+  <meta property="og:description" content="Give AI a timestamped transcript to arrange 25 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.">
+  <meta property="og:url" content="https://jeszhou.github.io/overlay-studio/en.html">
+  <meta property="og:image" content="https://jeszhou.github.io/overlay-studio/share.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./site.css">
   <script src="./site.js" defer></script>
 </head>
@@ -15,11 +25,12 @@
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./en.html"><span class="mark" aria-hidden="true"></span>Overlay Studio</a>
+      <a class="brand" href="./en.html">OVERLAY <i aria-hidden="true">/</i> STUDIO</a>
       <nav class="primary-nav" aria-label="Main navigation">
         <a href="./en.html#install">Quick start</a>
         <a href="./releases.en.html">Releases</a>
         <a href="https://github.com/jeszhou/overlay-studio">GitHub</a>
+        <a href="https://www.overlaystudio.cn/">Official site</a>
       </nav>
       <nav class="languages" aria-label="Language">
         <a lang="zh-CN" hreflang="zh-CN" href="./index.html">简体中文</a>
@@ -30,15 +41,19 @@
   <main class="wrap" id="content" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
+        <div class="hero-rays" aria-hidden="true"></div>
         <p class="edition">Free edition · Source available</p>
-        <h1 id="hero-title">Motion graphics<br>for your videos.</h1>
-        <p class="lede">Give AI a timestamped transcript to arrange 20 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.</p>
+        <h1 id="hero-title">Every line,<em>set in motion.</em></h1>
+        <p class="lede">Give AI a timestamped transcript to arrange 25 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.</p>
         <div class="actions">
           <a class="button primary" href="#install">Install Overlay Studio</a>
           <a class="button secondary" href="./releases.en.html">Releases & downloads</a>
         </div>
       </div>
-      <img class="hero-art" src="./hero.webp" width="1672" height="941" fetchpriority="high" alt="Layered motion graphics with an alpha checkerboard, charts, and subtitle bars above a timeline">
+      <figure class="studio">
+        <img class="hero-art" src="./hero.webp" width="1680" height="920" fetchpriority="high" alt="The free editor showing a donut chart, its settings and a populated timeline">
+        <figcaption><span>OVERLAY / STUDIO</span>Free editor · Effects library</figcaption>
+      </figure>
     </section>
 
     <section class="section" id="install" aria-labelledby="install-title">
@@ -60,7 +75,7 @@ Verify that http://localhost:5177 opens and keep the server running. Tell me the
         </article>
         <article class="panel">
           <h3>Install manually</h3>
-          <p>In GitHub Releases, choose Source code (zip) under Assets and extract it, or clone with Git. Install Node.js 22.12 or later. Export also requires FFmpeg and ffprobe.</p>
+          <p>In GitHub Releases, choose <code>*-source.zip</code> under Assets and extract it, or clone with Git. Install Node.js 22.12 or later. Export also requires FFmpeg and ffprobe.</p>
           <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/releases/latest">Download source ZIP</a><a href="https://nodejs.org/">Download Node.js</a></p>
           <details>
             <summary>Windows</summary>
@@ -94,9 +109,9 @@ npm run dev</code></pre>
   </main>
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <span>Overlay Studio · 一页枝鸥</span>
+      <a class="brand" href="./en.html">OVERLAY <i aria-hidden="true">/</i> STUDIO</a>
       <nav aria-label="Project links">
-        <a href="./versions.html">Compare editions (Chinese)</a>
+        <a href="./versions.en.html">Compare editions</a>
         <a href="https://www.overlaystudio.cn/purchase/#checkout">Get Pro</a>
         <a href="https://github.com/jeszhou/overlay-studio/blob/main/LICENSE-EN">License</a>
       </nav>

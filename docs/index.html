@@ -4,10 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="把带时间码的字幕交给 AI 编排，从 20 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。">
+  <meta name="description" content="把带时间码的字幕交给 AI 编排，从 25 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。">
   <title>Overlay Studio · 免费动效编辑台</title>
   <link rel="alternate" hreflang="zh-CN" href="./index.html">
   <link rel="alternate" hreflang="en" href="./en.html">
+  <meta name="theme-color" content="#09090a">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Overlay Studio · 免费动效编辑台">
+  <meta property="og:description" content="把带时间码的字幕交给 AI 编排，从 25 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。">
+  <meta property="og:url" content="https://jeszhou.github.io/overlay-studio/">
+  <meta property="og:image" content="https://jeszhou.github.io/overlay-studio/share.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./site.css">
   <script src="./site.js" defer></script>
 </head>
@@ -15,11 +25,12 @@
   <a class="skip" href="#content">跳到正文</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="./index.html"><span class="mark" aria-hidden="true"></span>Overlay Studio</a>
+      <a class="brand" href="./index.html">OVERLAY <i aria-hidden="true">/</i> STUDIO</a>
       <nav class="primary-nav" aria-label="主导航">
         <a href="./index.html#install">快速开始</a>
         <a href="./releases.html">版本发布</a>
         <a href="https://github.com/jeszhou/overlay-studio">GitHub</a>
+        <a href="https://www.overlaystudio.cn/">官网</a>
       </nav>
       <nav class="languages" aria-label="语言">
         <a lang="zh-CN" hreflang="zh-CN" href="./index.html" aria-current="page">简体中文</a>
@@ -30,15 +41,19 @@
   <main class="wrap" id="content" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
+        <div class="hero-rays" aria-hidden="true"></div>
         <p class="edition">免费版 · 源码公开</p>
-        <h1 id="hero-title">给口播视频，<br>加上透明动效。</h1>
-        <p class="lede">把带时间码的字幕交给 AI 编排，从 20 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。</p>
+        <h1 id="hero-title">让每一句话，<em>都有动效回应。</em></h1>
+        <p class="lede">把带时间码的字幕交给 AI 编排，从 25 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。</p>
         <div class="actions">
           <a class="button primary" href="#install">开始安装</a>
           <a class="button secondary" href="./releases.html">版本与下载</a>
         </div>
       </div>
-      <img class="hero-art" src="./hero.webp" width="1672" height="941" fetchpriority="high" alt="带透明棋盘格、图表与字幕块的多层图形悬于动效时间轴上">
+      <figure class="studio">
+        <img class="hero-art" src="./hero.webp" width="1680" height="920" fetchpriority="high" alt="免费工作台中的环形占比动效、参数面板和示例时间轴">
+        <figcaption><span>OVERLAY / STUDIO</span>免费编辑台 · 效果库</figcaption>
+      </figure>
     </section>
 
     <section class="section" id="install" aria-labelledby="install-title">
@@ -60,7 +75,7 @@
         </article>
         <article class="panel">
           <h3>手动安装</h3>
-          <p>在 GitHub Releases 的 Assets 下下载 Source code (zip) 并解压，也可以用 Git 克隆。安装 Node.js 22.12 或更高版本。导出还需要 FFmpeg 和 ffprobe。</p>
+          <p>在 GitHub Releases 的 Assets 下下载 <code>*-source.zip</code> 并解压，也可以用 Git 克隆。安装 Node.js 22.12 或更高版本。导出还需要 FFmpeg 和 ffprobe。</p>
           <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/releases/latest">下载源码 ZIP</a><a href="https://nodejs.org/">下载 Node.js</a></p>
           <details>
             <summary>Windows</summary>
@@ -94,7 +109,7 @@ npm run dev</code></pre>
   </main>
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <span>Overlay Studio · 一页枝鸥</span>
+      <a class="brand" href="./index.html">OVERLAY <i aria-hidden="true">/</i> STUDIO</a>
       <nav aria-label="项目链接">
         <a href="./versions.html">版本比较</a>
         <a href="https://www.overlaystudio.cn/purchase/#checkout">购买 Pro</a>

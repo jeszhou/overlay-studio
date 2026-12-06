@@ -1054,7 +1054,7 @@ input[type="range"]::-moz-range-thumb {
 }
 .tb-brand em {
   font-style: normal;
-  color: var(--accent);
+  color: #ff4d2e;
 }
 .tb-ver {
   margin-left: 10px;

@@ -4,9 +4,9 @@
 
 [简体中文](README.md) · [Project homepage](https://jeszhou.github.io/overlay-studio/en.html) · [Releases and downloads](https://github.com/jeszhou/overlay-studio/releases)
 
-![Transparent motion-graphic layers over an editing timeline](docs/hero.webp)
+[![Overlay Studio Free · motion graphics workstation](docs/share.png)](https://jeszhou.github.io/overlay-studio/en.html)
 
-Turn timestamped subtitles into editable motion graphics. Adjust any of the 20 built-in cards in the local editor, then export a transparent MOV or WebM to layer over your footage in a video editor.
+Turn timestamped subtitles into editable motion graphics. Adjust any of the 25 built-in cards in the local editor, then export a transparent MOV or WebM to layer over your footage in a video editor.
 
 ## Quick start
 
@@ -39,8 +39,8 @@ The repository includes project-level Skill entry points for Codex, Claude Code,
 
 ## Releases and maintenance
 
-- [Changelog (Chinese)](CHANGELOG.md) · [Candidate release notes](https://jeszhou.github.io/overlay-studio/releases.en.html)
-- [Compare editions (Chinese)](https://jeszhou.github.io/overlay-studio/versions.html) · [Get Pro](https://www.overlaystudio.cn/purchase/#checkout)
+- [Changelog (Chinese)](CHANGELOG.md) · [Release notes](https://jeszhou.github.io/overlay-studio/releases.en.html)
+- [Compare editions](https://jeszhou.github.io/overlay-studio/versions.en.html) · [Get Pro](https://www.overlaystudio.cn/purchase/#checkout)
 - To package a candidate, run `python3 scripts/package-release.py --ref HEAD --output ../overlay-free-release` from the repository root. Use the source ZIP for local installation and export. The dist ZIP serves as a static frontend preview. After editing build inputs, stage the intended source changes and run `npm run build:manifest` from `motion-playground`. Review and commit the manifest with the source changes.
 
 ## License and credits
