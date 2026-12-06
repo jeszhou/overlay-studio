@@ -1,7 +1,11 @@
-if (window.location.pathname.endsWith('/') || window.location.pathname.endsWith('/index.html')) {
-  if (['#compare', '#purchase'].includes(window.location.hash)) {
-    window.location.replace('./versions.html' + window.location.hash);
+if (document.getElementById('hero-title')) {
+  function openLegacySection() {
+    if (!['#compare', '#purchase'].includes(location.hash)) return;
+    const page = document.documentElement.lang === 'en' ? 'versions.en.html' : 'versions.html';
+    location.replace('./' + page + location.hash);
   }
+  openLegacySection();
+  window.addEventListener('hashchange', openLegacySection);
 }
 
 const copyButton = document.querySelector('[data-copy]');
