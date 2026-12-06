@@ -114,5 +114,6 @@ thead { background: var(--panel); }
   .hero-copy { padding-block: 4rem 2.25rem; }
   .hero-rays { opacity: .65; }
   .install-grid, .steps { grid-template-columns: 1fr; }
+  th, td { padding: .65rem .4rem; overflow-wrap: anywhere; }
   [id] { scroll-margin-top: 102px; }
 }
