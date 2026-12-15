@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="v1.4.0 release notes">
+  <meta name="description" content="Download Overlay Studio Free v1.5.0 and explore library filters, searchable card settings and the new import and export menus.">
   <title>Overlay Studio · Releases</title>
   <link rel="alternate" hreflang="zh-CN" href="./releases.html">
   <link rel="alternate" hreflang="en" href="./releases.en.html">
   <meta name="theme-color" content="#09090a">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Overlay Studio · Releases">
-  <meta property="og:description" content="v1.4.0 release notes">
+  <meta property="og:description" content="Download Overlay Studio Free v1.5.0 and explore library filters, searchable card settings and the new import and export menus.">
   <meta property="og:url" content="https://jeszhou.github.io/overlay-studio/releases.en.html">
   <meta property="og:image" content="https://jeszhou.github.io/overlay-studio/share.png">
   <meta property="og:image:width" content="1280">
@@ -40,38 +40,47 @@
   </header>
   <main class="wrap" id="content" tabindex="-1">
     <section class="release-intro">
-      <p class="edition">Releases</p>
-      <h1>v1.4.0 release notes</h1>
+      <p class="edition">Free edition · Release notes</p>
+      <h1>v1.5.0 editor update</h1>
+      <p class="lede">Star your favorite cards and search their settings in the sidebar. The same 25 free cards and four AI tool integrations are included.</p>
       <div class="actions">
-        <a class="button primary" href="https://github.com/jeszhou/overlay-studio/releases/tag/v1.4.0">Download v1.4.0</a>
-        <a class="button secondary" href="https://github.com/jeszhou/overlay-studio/releases">Browse past releases</a>
+        <a class="button primary" href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-source.zip">Download v1.5.0 source ZIP</a>
+        <a class="button secondary" href="./en.html#install">Installation steps</a>
       </div>
     </section>
 
     <section class="section release-section" aria-labelledby="changes-title">
-      <h2 id="changes-title">What changed</h2>
+      <h2 id="changes-title">Using the updated editor</h2>
       <ul>
-        <li>Added 5 animated data chart cards (<code>growth-bars</code>, <code>donut-split</code>, <code>waterfall-bridge</code>, <code>radar-profile</code>, <code>waffle-fill</code>), bringing the library to 25 cards.</li>
-        <li>Updated the AI overlay Skills (<code>SKILL.md</code> across all agent entries) so these 5 cards can be selected directly.</li>
+        <li>Filter 效果库 (Effects library) by category and motion style. Star a card to save it. Open 我的 (My cards) to find favorites and recently used cards.</li>
+        <li>Drag the sidebars to give the canvas more room. Select a card and search the right sidebar for settings such as 强调色 (accent color) or 音效 (sound effect).</li>
+        <li>Use 导入 (Import) to load the demo, a project package, subtitles or footage. In 全局设置 (Global settings), output controls and editor preferences now have separate tabs.</li>
+        <li>Use 导出 (Export) to save your project or render the selected card or the full timeline. For a WebM copy, check 附加 WebM under 高级导出选项 (Advanced export options) before rendering.</li>
       </ul>
-    </section>
-
-    <section class="section release-section" aria-labelledby="windows-title">
-      <h2 id="windows-title">v1.3.0 Windows installation and export verification</h2>
-      <p>The source ZIP was installed in a fresh directory in a Windows 11 ARM64 virtual machine. Installation used a verified dependency cache. Both export jobs ran in the default rendering mode. All four files were decoded to verify transparency, and both MOVs were checked for audio.</p>
-      <table>
-        <thead><tr><th scope="col">Demo</th><th scope="col">MOV</th><th scope="col">WebM</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Single card</th><td>78 frames<br>1 sound effect</td><td>78 frames</td></tr>
-          <tr><th scope="row">Full timeline</th><td>854 frames<br>16 sound effects</td><td>854 frames</td></tr>
-        </tbody>
-      </table>
+      <p><a href="https://github.com/jeszhou/overlay-studio/blob/main/操作指南.md">Editor guide (Chinese)</a></p>
     </section>
 
     <section class="section release-section" aria-labelledby="download-title">
       <h2 id="download-title">Choose a download</h2>
-      <p>Use the source ZIP for local installation, editing, and export. Use the dist ZIP for a static preview. For published builds, choose the source package from GitHub Releases.</p>
-      <div class="actions"><a class="button secondary" href="./en.html#install">View installation steps</a></div>
+      <p>Choose the <a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-source.zip">source ZIP</a> for local installation, editing and export. The <a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-dist.zip">dist ZIP</a> is for static preview only. To keep existing projects and media, read the <a href="https://github.com/jeszhou/overlay-studio/blob/main/更新指南.md">update guide (Chinese)</a> before upgrading.</p>
+      <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/releases/tag/v1.5.0">GitHub release</a><a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/SHA256SUMS">Download SHA-256 checksums</a></p>
+    </section>
+
+    <section class="section release-section" aria-labelledby="history-title">
+      <h2 id="history-title">Past releases</h2>
+      <p><a href="https://github.com/jeszhou/overlay-studio/releases/tag/v1.4.0">Download v1.4.0</a>. This release brought the library to 25 cards with growth bars, donut, waterfall, radar and waffle charts. The bundled AI Skill gained support for all five.</p>
+      <details>
+        <summary>v1.3.0 Windows installation and export checks</summary>
+        <p>The source ZIP was installed in a fresh directory in a Windows 11 ARM64 virtual machine. Installation used a verified dependency cache. Both export jobs ran in the default rendering mode. All four files were decoded to verify transparency, and both MOVs were checked for audio.</p>
+        <table>
+          <thead><tr><th scope="col">Demo</th><th scope="col">MOV</th><th scope="col">WebM</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Single card</th><td>78 frames<br>1 sound effect</td><td>78 frames</td></tr>
+            <tr><th scope="row">Full timeline</th><td>854 frames<br>16 sound effects</td><td>854 frames</td></tr>
+          </tbody>
+        </table>
+      </details>
+      <div class="actions"><a class="button secondary" href="https://github.com/jeszhou/overlay-studio/releases">Browse all releases</a></div>
     </section>
   </main>
   <footer class="site-footer">

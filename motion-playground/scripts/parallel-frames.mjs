@@ -17,9 +17,9 @@ export function selectFrameConcurrency(job, { memory = os.totalmem(), cpus = os.
 }
 
 /** Stateless scenes only. Page-side synchronous commit is explicitly opt-in. */
-export function createDirectFrameRenderer({ page, fps, fastPng = false,
+export function createDirectFrameRenderer({ page, fps, timelineStart, fastPng = false,
   captureFrame = (file) => captureExportFrame(page, file, fastPng) }) {
-  const clock = exportFrameClock(fps);
+  const clock = exportFrameClock(fps, timelineStart);
   let busy = false;
   return {
     async renderFrame(frameIndex, file) {

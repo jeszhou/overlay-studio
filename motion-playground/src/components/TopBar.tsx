@@ -1,6 +1,8 @@
+import type { OverlayFileState } from "../hooks/useOverlayFile";
+import { uploadErrText } from "../uploadErr";
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
 import { PROMO_URL } from "../promo";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ACCENT_OPTIONS } from "../effects/hud/accent";
 import { CUSTOM_FONTS } from "../fonts";
@@ -64,16 +66,27 @@ interface TopBarProps {
   curT: number;
   duration: number;
   playing: boolean;
-  shown: number;
+  selectedCardNumber: number;
   total: number;
-  /** 编排体检:密度 + 同屏峰值(无卡时 null) */
-  stats: { peak: number; perMin: number } | null;
-  selCardId: string | null;
+  handoff: OverlayFileState;
+  onFinish: () => void;
+  onImportSrt: (file: File | null) => void;
+  hasSrt: boolean;
+  globalTheme: "light" | "dark";
+  fxScale: number;
+  videoScale: number;
+  onVideoScale: (v: number) => void;
+  animSpeed: number;
+  onAnimSpeed: (v: number) => void;
+  onGlobalTheme: (theme: "dark" | "light") => void;
+  /** 全局口播视频(H264):运镜卡导出共用,传一次即可 */
+  cam: string;
+  onSetCam: (src: string) => void;
+  onFxScale: (v: number) => void;
   muted: boolean;
   onToggleMute: () => void;
   onPlayPause: () => void;
   onReset: () => void;
-  onSaveProject: () => void;
   saveStatus: string;
   ratio: "h" | "v" | "4:3";
   onRatio:(ratio:"h" | "v" | "4:3")=>void;
@@ -112,38 +125,68 @@ interface TopBarProps {
   onTogglePerson: () => void;
 }
 
-function usePrefsPopover() {
-  const [prefsOpen, setPrefsOpen] = useState(false);
-  // 面板用 fixed 定位:顶栏为了防横向溢出设了 overflow-x:hidden,而 CSS 规定
-  // 一个方向非 visible 时另一个方向的 visible 会被强制算成 auto —— 于是纵向
-  // 照样裁,面板在 DOM 里、位置也对,就是画不出来。fixed 的包含块是视口,不受
-  // 祖先 overflow 影响,位置开面板时按按钮算。
-  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 52, left: 12 });
-  const prefsRef = useRef<HTMLDivElement>(null);
-  // 面板 portal 到了 body,不再是 prefsRef 的后代 —— 判「点到外面」时得单独认它,
-  // 否则点面板里任何一处都会把自己关掉
-  const popRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const openPrefs = () => {
-    const r = btnRef.current?.getBoundingClientRect();
-    if (r) setPos({ top: Math.round(r.bottom + 6), left: Math.round(r.left) });
-    setPrefsOpen((v) => !v);
-  };
-  useEffect(() => {
-    if (!prefsOpen) return;
-    const away = (e: MouseEvent) => {
+function usePopover(width: number) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState({ top: 52, left: 12 });
+  const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const place = useCallback(() => {
+    const rect = button.current?.getBoundingClientRect();
+    if (!rect) return;
+    const top = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - 210));
+    setPos({ top, left: Math.max(12, Math.min(rect.left, window.innerWidth - width - 12)) });
+  }, [width]);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const target = panel.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?? panel.current?.querySelector<HTMLElement>('button:enabled');
+    target?.focus({ preventScroll: true });
+    place();
+    const observer = new ResizeObserver(place);
+    if (button.current) observer.observe(button.current.closest(".topbar") ?? button.current);
+    const away = (e: Event) => {
       const t = e.target as Node;
-      if (!prefsRef.current?.contains(t) && !popRef.current?.contains(t)) setPrefsOpen(false);
+      if (!root.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setPrefsOpen(false);
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
+    const navigate = (e: KeyboardEvent) => {
+      if (e.isComposing) return;
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+        return;
+      }
+      if (!panel.current || !panel.current.contains(e.target as Node)) return;
+      const menu = panel.current.getAttribute("role") === "menu";
+      const keys = menu ? ["ArrowUp", "ArrowDown"] : ["ArrowLeft", "ArrowRight"];
+      const items = Array.from(panel.current.querySelectorAll<HTMLButtonElement>(
+        menu ? '[role="menuitem"]:enabled' : '[role="tab"]',
+      ));
+      const index = items.findIndex(item => item === e.target);
+      if (index < 0 || !keys.includes(e.key)) return;
+      e.preventDefault();
+      const next = items[(index + (e.key === keys[0] ? -1 : 1) + items.length) % items.length];
+      next.focus();
+      if (!menu) next.click();
+    };
+    const bar = root.current?.closest(".tb-group");
+    bar?.addEventListener("scroll", place);
+    bar?.parentElement?.addEventListener("scroll", place);
+    window.addEventListener("resize", place);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("focusin", away);
+    document.addEventListener("keydown", navigate);
     return () => {
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", esc);
+      observer.disconnect();
+      bar?.removeEventListener("scroll", place);
+      bar?.parentElement?.removeEventListener("scroll", place);
+      window.removeEventListener("resize", place);
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("focusin", away);
+      document.removeEventListener("keydown", navigate);
     };
-  }, [prefsOpen]);
-  return { prefsOpen, setPrefsOpen, prefsRef, popRef, btnRef, openPrefs, pos };
+  }, [open, place]);
+  return { open, setOpen, root, panel, button, pos, toggle: () => { place(); setOpen(v => !v); } };
 }
 
 /* 顶栏放不下时,读数按「整格」藏,不能切半个字。
@@ -151,8 +194,7 @@ function usePrefsPopover() {
    格子自己不参与压缩(nowrap + 自然宽度),所以量到的位置和裁没裁无关,
    直接比右边缘就知道谁露在外面;用 visibility 藏是为了留住布局,
    下次量还是同一份坐标,不会藏一格→变宽→又该显示→抖起来。
-   DOM 顺序 Time→Cards→Density→Peak→Sel 正好是重要性顺序,溢出从右边掉,
-   丢的就是最不重要的那格。 */
+   窗口变窄时先隐藏次要读数。 */
 function useMeterFit() {
   const meterRef = useRef<HTMLDivElement>(null);
   // 不给依赖数组:每次重渲染都重量一遍(格子会随卡片/选中动态增减)
@@ -187,25 +229,20 @@ function fmt(t: number) {
   return `${m}:${s}`;
 }
 
-/**
- * 通栏仪表条(A1 瑞士编辑部):品牌字标 + 模式 Tab + 读数模块 + 熔接按钮组。
- * 读数全部等宽字;信号橙只给「正在发生的事」:密度、选中卡、主按钮。
- */
 export function TopBar({
   tab,
   onTab,
   curT,
   duration,
   playing,
-  shown,
-  total,
-  stats,
-  selCardId,
+  total, selectedCardNumber, handoff, onFinish, hasSrt, onImportSrt,
+  globalTheme, onGlobalTheme, cam, onSetCam,
+  fxScale, onFxScale, videoScale, onVideoScale, animSpeed, onAnimSpeed,
   muted,
   onToggleMute,
   onPlayPause,
   onReset,
-  onSaveProject, saveStatus, ratio, onRatio, onImportJson,
+  saveStatus, ratio, onRatio, onImportJson,
   onLoadDemo,
   effectName,
   onReplay,
@@ -233,18 +270,51 @@ export function TopBar({
   showPerson,
   onTogglePerson,
 }: TopBarProps) {
-  const { prefsOpen, prefsRef, popRef, btnRef, openPrefs, pos } = usePrefsPopover();
+  const { open: prefsOpen, root: prefsRef, panel: popRef, button: btnRef, toggle: openPrefs, pos } = usePopover(340);
+  const { open: importOpen, setOpen: setImportOpen, root: importRef, panel: importPopRef,
+    button: importBtnRef, toggle: openImport, pos: importPos } = usePopover(288);
+  const [prefsSection, setPrefsSection] = useState<"output" | "workspace">("output");
+  const { busy, note, synced, aiReady, sync, pull } = handoff;
+  const canSync = hasDoc || hasSrt;
+  const srtRef = useRef<HTMLInputElement>(null);
+  const camRef = useRef<HTMLInputElement>(null);
+  const [camUploading, setCamUploading] = useState(false);
+  // 全局口播上传:存进项目 public/demo,导出的无头浏览器才读得到
+  const pickCam = async (file: File | null) => {
+    if (!file || camUploading) return;
+    setCamUploading(true);
+    try {
+      const res = await fetch(`/api/upload-demo?name=${encodeURIComponent(file.name)}`, {
+        method: "POST",
+        body: file,
+      });
+      const data = await res.json();
+      if (data.ok) onSetCam(data.src);
+      else alert(`❌ 上传失败:${data.error}`);
+    } catch (e) {
+      alert(`❌ 上传失败:${uploadErrText(e)}`);
+    } finally {
+      setCamUploading(false);
+    }
+  };
   const meterRef = useMeterFit();
   // 当前风格的原配配色 —— 只用来在下拉里打个「原配」标记,换不换由 App 决定
   const mate = FORMS.find((f) => f.id === form)?.mate ?? "";
   const videoRef = useRef<HTMLInputElement>(null);
   const jsonRef = useRef<HTMLInputElement>(null);
+  const runImport = (action: () => void) => {
+    setImportOpen(false);
+    importBtnRef.current?.focus();
+    action();
+  };
   return (
     <div className="topbar">
       <div className="tb-brand">
-        OVERLAY<em>/</em>STUDIO
-        <span className="tb-ver" title={VERSION_TITLE}>{VERSION_LABEL}<br/>免费版 · 源码公开</span>
-        <span className="project-state" title={saveStatus}>{saveStatus}</span>
+        <div className="tb-brand-row">
+          OVERLAY<em>/</em>STUDIO
+          <span className="tb-ver" title={VERSION_TITLE}>{VERSION_LABEL} 免费版<span className="tb-source"> · 源码公开</span></span>
+        </div>
+        <span className={`tb-save ${saveStatus.includes("失败") ? "is-error" : ""}`} role="status" title={saveStatus}>{saveStatus}</span>
       </div>
 
       {/* 模式切换:一眼看清自己在哪 */}
@@ -274,39 +344,18 @@ export function TopBar({
       <div className="tb-meter" ref={meterRef}>
         {tab === "edit" ? (
           <>
-            <div className="tb-cell">
-              <span className="tb-k">Time</span>
+            <div className="tb-cell tb-cell--time">
+              <span className="tb-k">时间</span>
               <span className="tb-v">
                 {fmt(curT)} <i>/ {fmt(duration)}</i>
               </span>
             </div>
             {total > 0 && (
               <div className="tb-cell">
-                <span className="tb-k">Cards</span>
+                <span className="tb-k">卡片</span>
                 <span className="tb-v">
-                  {shown}<i>/{total}</i>
+                  {selectedCardNumber > 0 ? selectedCardNumber : "—"}<i>/{total}</i>
                 </span>
-              </div>
-            )}
-            {stats && (
-              <div className="tb-cell" title="编排体检:目标 10-16 张/分钟">
-                <span className="tb-k">Density</span>
-                <span className="tb-v">
-                  <b>{stats.perMin.toFixed(1)}</b>
-                  <i>/min</i>
-                </span>
-              </div>
-            )}
-            {stats && (
-              <div className="tb-cell" title="同屏峰值:建议 ≤4">
-                <span className="tb-k">Peak</span>
-                <span className="tb-v">{stats.peak}</span>
-              </div>
-            )}
-            {selCardId && (
-              <div className="tb-cell">
-                <span className="tb-k">Sel</span>
-                <span className="tb-v tb-v--acc">{selCardId}</span>
               </div>
             )}
           </>
@@ -329,6 +378,7 @@ export function TopBar({
             onClick={openPrefs}
             title="偏好设置(全局)"
             aria-expanded={prefsOpen}
+            aria-haspopup="dialog"
           >
             ⚙ 全局设置
           </button>
@@ -337,8 +387,13 @@ export function TopBar({
               又被顶栏的 overflow:hidden 裁成一道白边,看起来就是「设置拉不下来」。 */}
           {prefsOpen &&
             createPortal(
-              <div className="tb-prefs-pop" ref={popRef} style={{ top: pos.top, left: pos.left }}>
-              <div className="tb-prefs-kicker">影响成片</div>
+              <div className="tb-prefs-pop" role="dialog" aria-label="全局设置" ref={popRef} style={{ ...pos, maxHeight: `calc(100dvh - ${pos.top + 12}px)` }}>
+              <div className="tb-prefs-tabs" role="tablist" aria-label="全局设置范围">
+                <button role="tab" tabIndex={prefsSection === "output" ? 0 : -1} aria-selected={prefsSection === "output"} className={prefsSection === "output" ? "is-on" : ""} onClick={() => setPrefsSection("output")}>影响成片</button>
+                <button role="tab" tabIndex={prefsSection === "workspace" ? 0 : -1} aria-selected={prefsSection === "workspace"} className={prefsSection === "workspace" ? "is-on" : ""} onClick={() => setPrefsSection("workspace")}>仅编辑台</button>
+              </div>
+              {prefsSection === "output" ? <>
+              <div className="tb-prefs-scope">这些设置会保存到编排，并影响导出的画面。</div>
 
               <div className="tb-prefs-row tb-prefs-row--col">
                 <span>全局主色</span>
@@ -364,7 +419,7 @@ export function TopBar({
                 <span>全局文字色</span>
                 <span className="tb-prefs-ctl">
                   <input
-                    type="color"
+                    aria-label="全局文字色" type="color"
                     value={inkColor || "#ffffff"}
                     onChange={(e) => onInkColor(e.target.value)}
                     disabled={!hasDoc}
@@ -379,7 +434,7 @@ export function TopBar({
                 <span>全局字体</span>
                 <select
                   className="tb-prefs-ctl"
-                  value={font}
+                  aria-label="全局字体" value={font}
                   onChange={(e) => onFont(e.target.value)}
                   disabled={!hasDoc}
                 >
@@ -395,7 +450,7 @@ export function TopBar({
                 <button
                   className={`switch ${glow ? "is-on" : ""}`}
                   role="switch"
-                  aria-checked={glow}
+                  aria-label="文字光晕" aria-checked={glow}
                   onClick={onToggleGlow}
                   disabled={!hasDoc}
                 >
@@ -403,12 +458,21 @@ export function TopBar({
                 </button>
               </div>
 
+              <label className="tb-prefs-row">
+                <span>画幅</span>
+                <select className="tb-prefs-ctl" aria-label="画幅" value={ratio}
+                  onChange={e => onRatio(e.target.value as typeof ratio)}>
+                  <option value="h">横版 16:9</option>
+                  <option value="4:3">横版 4:3</option>
+                  <option value="v">竖版 9:16</option>
+                </select>
+              </label>
               <div className="tb-prefs-row">
                 <span>呼吸感(卡片落定后微动)</span>
                 <button
                   className={`switch ${breath ? "is-on" : ""}`}
                   role="switch"
-                  aria-checked={breath}
+                  aria-label="呼吸感" aria-checked={breath}
                   onClick={onToggleBreath}
                   disabled={!hasDoc}
                 >
@@ -416,8 +480,63 @@ export function TopBar({
                 </button>
               </div>
 
-              <div className="tb-prefs-kicker">仅编辑时可见 · 不影响导出</div>
+              <div className="tb-prefs-row tb-prefs-row--col">
+                <span>全局底色（所有卡片）</span>
+                <div className="seg">
+                  <button className={`seg-btn ${globalTheme === "dark" ? "is-on" : ""}`} onClick={() => onGlobalTheme("dark")} disabled={!hasDoc}>🌙 暗底</button>
+                  <button className={`seg-btn ${globalTheme === "light" ? "is-on" : ""}`} onClick={() => onGlobalTheme("light")} disabled={!hasDoc}>🌞 亮底</button>
+                </div>
+              </div>
 
+              <label className="tb-prefs-row tb-prefs-row--col">
+                <span>特效整体大小 <b>{Math.round(fxScale * 100)}%</b></span>
+                <input className="tb-prefs-range" type="range" min={0.5} max={1.6} step={0.05} value={fxScale} onChange={(e) => onFxScale(Number(e.target.value))} />
+              </label>
+
+              <label className="tb-prefs-row tb-prefs-row--col">
+                <span>动画速度 <b>{animSpeed.toFixed(2)}×</b></span>
+                <input className="tb-prefs-range" type="range" min={0.5} max={2} step={0.05} value={animSpeed} onChange={(e) => onAnimSpeed(Number(e.target.value))} />
+              </label>
+
+              {hasDoc && <details className="tb-cam">
+                <summary>全局口播视频（运镜卡共用）</summary>
+                <input
+                  ref={camRef}
+                  type="file"
+                  accept="video/*"
+                  style={{ display: "none" }}
+                  onChange={(e) => {
+                    pickCam(e.target.files?.[0] ?? null);
+                    if (camRef.current) camRef.current.value = "";
+                  }}
+                />
+                <div className="video-row">
+                  <button
+                    className="video-btn"
+                    disabled={camUploading}
+                    onClick={() => camRef.current?.click()}
+                  >
+                    {camUploading ? "⏳ 上传中…" : cam ? "🎥 换全局口播" : "🎥 传口播(一次全局用)"}
+                  </button>
+                  {cam && (
+                    <button className="video-btn video-btn--clear" disabled={camUploading} onClick={() => onSetCam("")}>
+                      清除
+                    </button>
+                  )}
+                </div>
+                {cam && <div className="demo-src">{cam}</div>}
+
+              </details>}
+              </> : <>
+              <div className="tb-prefs-scope">只改变操作界面或预览辅助线，不进入导出文件。</div>
+              {hasVideo && (
+                <label className="tb-prefs-row tb-prefs-row--col">
+                  <span>预览视频缩放 <b>{Math.round(videoScale * 100)}%</b></span>
+                  <input className="tb-prefs-range" type="range" min={1} max={2} step={0.02} value={videoScale} onChange={(e) => onVideoScale(Number(e.target.value))} />
+                </label>
+              )}
+
+              {hasVideo && <button className="tb-mini" disabled={videoBusy} onClick={() => onVideo(null)}>清除预览视频</button>}
               {/* 风格/配色本来摆在顶栏里,两个下拉占掉近 300px —— 控件大一档的
                   Material/终端/粗野一上身,读数区就被挤没了。外观是设一次就不动的
                   东西,收进这里最合适。 */}
@@ -425,7 +544,7 @@ export function TopBar({
                 <span>编辑台风格</span>
                 <select
                   className="tb-prefs-ctl"
-                  value={form}
+                  aria-label="编辑台风格" value={form}
                   onChange={(e) => onForm(e.target.value)}
                   title="风格:换编辑台的形状骨架(圆角/边框/控件长相),不影响导出画面"
                 >
@@ -441,7 +560,7 @@ export function TopBar({
                 <span>编辑台配色</span>
                 <select
                   className="tb-prefs-ctl"
-                  value={palette}
+                  aria-label="编辑台配色" value={palette}
                   onChange={(e) => onPalette(e.target.value)}
                   title="配色:换编辑台的颜色,不影响导出画面。任何配色都能配任何风格"
                 >
@@ -459,7 +578,7 @@ export function TopBar({
                 <button
                   className={`switch ${showGuides ? "is-on" : ""}`}
                   role="switch"
-                  aria-checked={showGuides}
+                  aria-label="安全区参考线" aria-checked={showGuides}
                   onClick={onToggleGuides}
                 >
                   <span className="switch-knob" />
@@ -471,19 +590,20 @@ export function TopBar({
                 <button
                   className={`switch ${showPerson ? "is-on" : ""}`}
                   role="switch"
-                  aria-checked={showPerson}
+                  aria-label="人物占位" aria-checked={showPerson}
                   onClick={onTogglePerson}
                 >
                   <span className="switch-knob" />
                 </button>
               </div>
+              </>}
               </div>,
               document.body,
             )}
         </div>
         {tab === "edit" ? (
           <>
-            <button className="tb-btn" onClick={onPlayPause} disabled={duration <= 0}>
+            <button className="tb-btn" onClick={onPlayPause} aria-keyshortcuts="Space" disabled={duration <= 0}>
               {playing ? "⏸ 暂停" : "▶ 播放"}
             </button>
             <button className="tb-btn" onClick={onReset}>
@@ -492,38 +612,51 @@ export function TopBar({
             <button className="tb-btn" onClick={onToggleMute} title="视频声音">
               {muted ? "静音" : "声音"}
             </button>
-            <button className="tb-btn" onClick={() => jsonRef.current?.click()}>
-              打开工程
+
+            <button className="tb-btn tb-sync" disabled={busy || !canSync} onClick={() => void sync()}
+              title={!canSync ? "先导入字幕或编排" : [note, "将当前工程写入 exports/当前编排.json"].filter(Boolean).join("\n")}>
+              {busy ? "处理中…" : synced && !aiReady ? "✓ 已同步" : synced === false ? "⇄ 同步给 AI · 有改动" : "⇄ 同步给 AI"}
+              {synced === false && !busy && <span className="tb-dot" aria-hidden="true" />}
+            </button>
+            <button className={`tb-btn${aiReady ? " tb-btn--ai-ready" : ""}`} disabled={busy}
+              onClick={() => void pull()} title="读回 AI 修改的编排，可撤销">
+              {aiReady ? "↓ 取回 · AI 改好了" : "↓ 取回"}
             </button>
           </>
         ) : (
-          <>
-            <button className="tb-btn" onClick={onReplay}>
-              ↺ 重放动画
-            </button>
-          </>
+          <button className="tb-btn" onClick={onReplay}>↺ 重放动画</button>
         )}
-        {/* 示例两个标签页都放:在效果库里点会载入演示并自动切回编辑台。
-            只放编辑台的话,人在效果库页会以为这个按钮"没有了" */}
-        <select className="tb-btn" aria-label="画幅" value={ratio} onChange={e=>onRatio(e.target.value as typeof ratio)}>
-          <option value="h">16:9 横版</option><option value="v">9:16 竖版</option><option value="4:3">4:3 横版</option>
-        </select>
-        <button className="tb-btn" disabled={!hasDoc} onClick={onSaveProject}>保存工程</button>
-        <button className="tb-btn" onClick={onLoadDemo} title="载入内置演示编排,不需要自己的视频">
-          🎬 示例
-        </button>
-        <button
-          className="tb-btn"
-          disabled={videoBusy}
-          onClick={() => videoRef.current?.click()}
-        >
-          {videoBusy ? "⏳ 上传中…" : hasVideo ? "换视频" : "导入视频"}
-        </button>
-        <button className="tb-btn tb-btn--primary" onClick={onExport} disabled={exporting}>
-          {exporting ? "导出中…" : tab === "edit" ? "导出透明 MOV" : "导出单卡"}
-        </button>
-      </div>
+        <div className="tb-import" ref={importRef}>
+          <button
+            ref={importBtnRef}
+            className={`tb-btn ${importOpen ? "is-on" : ""}`}
+            onClick={openImport}
+            aria-expanded={importOpen}
+            aria-haspopup="menu"
+          >
+            导入 <span aria-hidden="true">⌄</span>
+          </button>
+          {importOpen && createPortal(
+            <div className="tb-import-pop" ref={importPopRef} style={{ ...importPos, maxHeight: `calc(100dvh - ${importPos.top + 12}px)` }} role="menu" aria-label="导入">
+              <div className="tb-import-title">导入素材与编排</div>
+              <div className="tb-action-list">
+                <button role="menuitem" title="支持 .json 和 .overlaypack 工程包" onClick={() => runImport(() => jsonRef.current?.click())}>导入编排 JSON / 工程包</button>
+                <button role="menuitem" onClick={() => runImport(() => srtRef.current?.click())}>{hasSrt ? "更换字幕 SRT" : "导入字幕 SRT"}</button>
+                <button role="menuitem" disabled={videoBusy} onClick={() => runImport(() => videoRef.current?.click())}>{videoBusy ? "上传中…" : hasVideo ? "更换视频" : "导入视频"}</button>
+                <button role="menuitem" onClick={() => runImport(onLoadDemo)}>载入示例编排</button>
+              </div>
+            </div>,
+            document.body,
+          )}
+        </div>
 
+        <button className="tb-btn" onClick={onFinish} disabled={!hasDoc || busy || exporting || videoBusy || camUploading}
+          title="同步后归档本期并清空编辑台">✓ 完成本期，开新一期</button>
+        <button className="tb-btn tb-btn--primary" onClick={onExport}
+          aria-haspopup="dialog" title="保存工程、下载编排 JSON 或导出视频">{exporting ? "导出中…" : "导出"}</button>
+      </div>
+      <input ref={srtRef} type="file" accept=".srt,text/plain" hidden
+        onChange={e => { onImportSrt(e.target.files?.[0] ?? null); e.target.value = ""; }} />
       <input
         ref={jsonRef}
         type="file"
@@ -541,8 +674,6 @@ export function TopBar({
         style={{ display: "none" }}
         onChange={(e) => {
           onVideo(e.target.files?.[0] ?? null);
-          // 清掉选中值:不清的话重选同一个文件不会触发 change(上传失败后重试就是这一幕),
-          // 侧栏那个入口和上面的 JSON 入口都清了,只有这里漏了
           if (videoRef.current) videoRef.current.value = "";
         }}
       />

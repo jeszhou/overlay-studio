@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ExportOptions } from "./ExportOptions";
 import { exportProgressView, type ExportProgressState } from "../exportProgress";
 import { exportFailureMessage } from "../exportFailure";
-import type { OverlayDoc } from "../overlay/types";
+import type { OverlayDoc, OverlayCard } from "../overlay/types";
 import "./video-export.css";
 
 type Job = {
@@ -10,6 +10,7 @@ type Job = {
   mode: "timeline";
   doc: OverlayDoc;
   duration: number;
+  timelineStart?: number;
   fps: number;
   scale: number;
   speed: number;
@@ -33,6 +34,9 @@ type Result = {
 interface Props {
   open: boolean;
   close: () => void;
+  selection: OverlayCard | null;
+  onSaveProject: () => void;
+  onExportJson: () => void;
   library: boolean;
   title: string;
   projectDir: string;
@@ -209,8 +213,8 @@ export function VideoExport(props: Props) {
       setCancelling(false);
     }
   }
-  async function submit() {
-    if (folderBusy || pending.current) return;
+  async function submit(onlySelected = false) {
+    if (folderBusy || pending.current || running) return;
     setError("");
     setFolderBusy(true);
     try {
@@ -218,7 +222,12 @@ export function VideoExport(props: Props) {
         dir: directory.trim(),
       });
       if (!folder.ok) throw Error(folder.error || "无法写入保存文件夹");
-      const doc = props.library
+      const selected = onlySelected ? props.selection : null;
+      if (onlySelected && (!selected || !props.document)) throw Error("请先选中要导出的卡片");
+      // 保留工程时间，供字幕、口播和变浅时刻使用。只有输出文件从第 0 帧开始。
+      const doc = selected && props.document
+        ? { ...props.document, cards: [selected] }
+        : props.library
         ? {
             ...(props.document ?? { version: 1 as const }),
             srt: [],
@@ -228,7 +237,7 @@ export function VideoExport(props: Props) {
           }
         : props.document;
       if (!doc?.cards.length) throw Error("请先添加卡片或打开编排");
-      const duration = props.library
+      const duration = selected ? selected.end - selected.start : props.library
         ? seconds
         : Math.min(86400, Math.max(...doc.cards.map((c) => c.end)) + 0.5);
       const { reviewOrigin: _origin, ...renderDoc } = doc;
@@ -237,6 +246,7 @@ export function VideoExport(props: Props) {
         mode: "timeline",
         doc: { ...renderDoc, videoScale: props.videoScale, exportFps: fps },
         duration,
+        timelineStart: selected?.start,
         fps,
         scale: props.scale,
         speed: props.speed,
@@ -251,7 +261,7 @@ export function VideoExport(props: Props) {
       setDirectory(folder.dir);
       props.close();
       props.onFps(fps);
-      if (!props.library) props.onTimelineExport();
+      if (!props.library && !selected) props.onTimelineExport();
       void run(job);
     } catch (e) {
       setError(String(e));
@@ -275,8 +285,13 @@ export function VideoExport(props: Props) {
       {props.open && (
         <dialog
           ref={dialog}
-          className="video-export-dialog"
-          aria-labelledby="video-export-title"
+          className="tb-export-pop"
+          aria-label="项目操作与导出"
+          onClick={e => {
+            const box = e.currentTarget.getBoundingClientRect();
+            if (e.target === e.currentTarget && !folderBusy && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom))
+              props.close();
+          }}
           onCancel={(e) => {
             e.preventDefault();
             if (!folderBusy) props.close();
@@ -288,22 +303,17 @@ export function VideoExport(props: Props) {
               void submit();
             }}
           >
-            <h2 id="video-export-title">{props.library ? "导出单卡" : "导出整条时间轴"}</h2>
-            {props.library && (
-              <label>
-                {props.title} · 时长（秒）
-                <input
-                  type="number"
-                  min="2"
-                  max="15"
-                  required
-                  value={seconds}
-                  onChange={(e) => setSeconds(e.target.valueAsNumber || 0)}
-                />
-              </label>
-            )}
-            <label>
-              帧率
+            <div className="tb-export-actions">
+              <button type="button" className="tb-export-json" disabled={!props.document || folderBusy}
+                onClick={() => { props.close(); props.onExportJson(); }}>导出编排 JSON</button>
+              <button type="button" className="tb-export-json" disabled={!props.document || folderBusy}
+                onClick={() => { props.close(); props.onSaveProject(); }}>保存工程</button>
+            </div>
+            <div className="tb-export-title">透明 MOV 动效层</div>
+            {running && <p className="tb-export-note">正在导出视频，仍可保存工程或下载编排。</p>}
+            <p className="tb-export-note">导出透明动效层。运镜卡会带上对应的口播画面。</p>
+            <label className="tb-export-fps">
+              <span>导出帧率</span>
               <select value={fps} onChange={(e) => setFps(Number(e.target.value))}>
                 {[29.97, 30, 50, 60].map((n) => (
                   <option key={n} value={n}>
@@ -312,57 +322,74 @@ export function VideoExport(props: Props) {
                 ))}
               </select>
             </label>
-            <ExportOptions
-              includeWebm={webm}
-              onIncludeWebm={setWebm}
-              compatibilityMode={compat}
-              onCompatibilityMode={(v) => {
-                setCompat(v);
-                remember("overlayStudioExportCompatibilityMode", v ? "1" : "0");
-              }}
-              fastPng={fastPng}
-              onFastPng={setFastPng}
-              parallelFrames={parallel}
-              onParallelFrames={setParallel}
-              streaming={streaming}
-              onStreaming={setStreaming}
-              disabled={folderBusy}
-            />
-            <label>
-              输出文件夹
-              <input required value={directory} onChange={(e) => setDirectory(e.target.value)} />
-            </label>
-            <button
-              className="tb-btn"
-              type="button"
-              disabled={folderBusy}
-              onClick={async () => {
-                setFolderBusy(true);
-                try {
-                  const d = await request<{ dir?: string; cancelled?: boolean; error?: string }>(
-                    "export-folder",
-                    { initialDir: directory },
-                  );
-                  if (d.dir) setDirectory(d.dir);
-                  else if (!d.cancelled) throw Error(d.error);
-                } catch (e) {
-                  setError(String(e));
-                } finally {
-                  setFolderBusy(false);
-                }
-              }}
-            >
-              浏览文件夹…
-            </button>
+
+            {props.library && (
+              <label className="tb-export-duration" title={props.title}>
+                <span>导出时长</span>
+                <input type="range" min={2} max={15} step={1} value={seconds}
+                  onChange={e => setSeconds(e.target.valueAsNumber)} />
+                <b>{seconds} 秒</b>
+              </label>
+            )}
+            <div className="tb-export-folder">
+              <label htmlFor="export-path">输出文件夹</label>
+              <input id="export-path" required title={directory} value={directory} onChange={e => setDirectory(e.target.value)} />
+              <div className="tb-export-folder-actions">
+                <button
+                  type="button"
+                  disabled={folderBusy}
+                  onClick={async () => {
+                    setFolderBusy(true);
+                    try {
+                      const d = await request<{ dir?: string; cancelled?: boolean; error?: string }>(
+                        "export-folder",
+                        { initialDir: directory },
+                      );
+                      if (d.dir) setDirectory(d.dir);
+                      else if (!d.cancelled) throw Error(d.error);
+                    } catch (e) {
+                      setError(String(e));
+                    } finally {
+                      setFolderBusy(false);
+                    }
+                  }}
+                >
+                  浏览文件夹…
+                </button>
+              </div>
+            </div>
             {error && <p role="alert">{error}</p>}
-            <footer>
-              <button className="tb-btn" type="button" disabled={folderBusy} onClick={props.close}>
-                取消
+            <button type="submit" className="tb-export-confirm" disabled={folderBusy || running || (!props.library && !props.document?.cards.length)}>
+              导出透明 MOV
+            </button>
+            {props.selection && (
+              <button className="tb-export-json" type="button" disabled={folderBusy || running || !directory.trim()}
+                onClick={() => void submit(true)}>
+                只导出选中的卡（{(props.selection.end - props.selection.start).toFixed(1)} 秒）
               </button>
-              <button className="tb-btn tb-btn--primary" disabled={folderBusy || running}>
-                开始导出
-              </button>
-            </footer>
+            )}
+            <details className="tb-export-submenu">
+              <summary>高级导出选项 <span aria-hidden="true">⌄</span></summary>
+              <div className="tb-export-submenu-body">
+                <ExportOptions
+                  includeWebm={webm}
+                  onIncludeWebm={setWebm}
+                  compatibilityMode={compat}
+                  onCompatibilityMode={(v) => {
+                    setCompat(v);
+                    remember("overlayStudioExportCompatibilityMode", v ? "1" : "0");
+                  }}
+                  fastPng={fastPng}
+                  onFastPng={setFastPng}
+                  parallelFrames={parallel}
+                  onParallelFrames={setParallel}
+                  streaming={streaming}
+                  onStreaming={setStreaming}
+                  disabled={folderBusy}
+                />
+              </div>
+            </details>
+            <button className="tb-export-close" type="button" disabled={folderBusy} onClick={props.close}>取消</button>
           </form>
         </dialog>
       )}

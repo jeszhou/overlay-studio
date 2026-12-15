@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { uploadErrText } from "../uploadErr";
 import type { Control, EffectDef } from "../effects/types";
 import { EFFECT_GROUPS } from "../effects/registry";
@@ -134,20 +134,27 @@ function MediaRow({
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const pick = async (file: File | null) => {
-    if (!file) return;
+    if (!file || pending.current) return;
+    const controller = new AbortController();
+    pending.current = controller;
     setUploading(true);
     try {
       const res = await fetch(`/api/upload-demo?name=${encodeURIComponent(file.name)}`, {
         method: "POST",
         body: file,
+        signal: controller.signal,
       });
       const data = await res.json();
+      if (controller.signal.aborted) return;
       if (data.ok) onChange(data.src);
       else alert(`❌ 上传失败:${data.error}`);
     } catch (e) {
-      alert(`❌ 上传失败:${uploadErrText(e)}`);
+      if (!controller.signal.aborted) alert(`❌ 上传失败:${uploadErrText(e)}`);
     } finally {
+      pending.current = null;
       setUploading(false);
     }
   };
@@ -176,7 +183,7 @@ function MediaRow({
         </button>
         {/* 传错了要能撤:清空路径 = 这个位子空出来(空位不渲染,不会留空框) */}
         {Boolean(value) && (
-          <button className="video-btn video-btn--clear" onClick={() => onChange("")}>
+          <button className="video-btn video-btn--clear" disabled={uploading} onClick={() => onChange("")}>
             ✕ 清除
           </button>
         )}
@@ -386,6 +393,38 @@ function renderControl(
   );
 }
 
+/** 右栏每个参数区按需展开，避免一次把几十项控制同时堆到用户眼前。 */
+function CollapsibleSection({
+  title,
+  en,
+  defaultOpen = false,
+  children,
+  className = "",
+}: {
+  title: string;
+  en: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className={`pp-sec pp-disclosure ${className}`}>
+      <button
+        type="button"
+        className="pp-sec-head"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+      >
+        <span>{title}</span>
+        <i>{en}</i>
+        <b className="pp-disclosure-chevron" aria-hidden="true">⌄</b>
+      </button>
+      {open && <div className="pp-sec-body">{children}</div>}
+    </section>
+  );
+}
+
 export function ParamsPanel({
   effect,
   params,
@@ -404,9 +443,15 @@ export function ParamsPanel({
 }: ParamsPanelProps) {
   // 「更换特效」搜索词(卡片越来越多,先搜再换)
   const [kindQuery, setKindQuery] = useState("");
+
+  const [paramQuery, setParamQuery] = useState("");
+  const search = paramQuery.trim().toLowerCase();
   // 加入时间轴之后不再跳回编辑台,所以按钮自己要给一下「加成功了」的回执
   const [justAdded, setJustAdded] = useState(false);
   const addedTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (addedTimer.current !== null) window.clearTimeout(addedTimer.current);
+  }, []);
   // 选中的卡是不认识的 kind(手改过的编排里可能出现)。
   // 以前这里是 EFFECTS.find(...)! 直接当它一定在,结果 effect.controls 读了个
   // undefined —— **整页白屏**,连哪张卡出问题都看不到。画布和导出早就写了
@@ -454,7 +499,7 @@ export function ParamsPanel({
     );
   }
 
-  // 所有控件(含通用大小/速度)按组归类,顺序:内容 → 节奏 → 样式 → 落位
+  // 将卡片自己的控件和通用控件一起分组。
   const own = effect.controls;
   // 通用控件给卡自带的同名控件让位:卡自己带了 speed 这类同名控件时,
   // 再叠通用 SPEED_CONTROL 就是两个滑杆写同一个参数 + React 重复 key
@@ -472,11 +517,30 @@ export function ParamsPanel({
   ].filter((c) => !ownKeys.has(c.key));
   const all: Control[] = [...own, ...universal];
   const grouped = new Map<Group, Control[]>();
+  const matches = (...labels: string[]) => !search || labels.some(s => s.toLowerCase().includes(search));
   for (const c of all) {
     const g = groupOf(c);
+    // 同一个 accent 控件在不同卡片上也叫「关键词颜色」「标注色」等。
+    if (!matches(c.key, c.label, c.key === "accent" ? "强调色" : "", GROUP_META.find(item => item.id === g)!.label)) continue;
     if (!grouped.has(g)) grouped.set(g, []);
     grouped.get(g)!.push(c);
   }
+
+  const renderGroup = (id: Group, defaultOpen = false) => {
+    const items = grouped.get(id);
+    if (!items?.length) return null;
+    const { label, en } = GROUP_META.find(item => item.id === id)!;
+    return (
+      <CollapsibleSection key={id + (search ? "-search" : "")} title={label} en={en} defaultOpen={!!search || defaultOpen}>
+        {items.map(c => renderControl(c, { ...params, scale: params.scale ?? 1, speed: params.speed ?? 1 }, onChange, globalBreath))}
+      </CollapsibleSection>
+    );
+  };
+  const swap = card && onKindChange && matches("更换特效", "换卡", "kind");
+  const timing = card && onTimeChange && matches("出现", "消失", "时间", "时长", "start", "end");
+  const dim = card && matches("讲过后处理", "变浅", "缩小", "dimAt", "dimMode");
+  const layers = card && onLayer && layer && layer.total > 1 && matches("叠放", "层级", "layer");
+  const presets = matches("我的样式预设");
 
   return (
     <aside className="panel panel-right">
@@ -491,12 +555,16 @@ export function ParamsPanel({
       </div>
 
       <div className="ctrl-list">
-        {/* 换卡 + 时间:单卡最常用的两个动作,固定在最上面 */}
-        {card && onKindChange && (
-          <div className="ctrl">
-            <div className="ctrl-head">
-              <span>更换特效（保留时间和可复用的文案）</span>
-            </div>
+        <input className="ctrl-input" type="search" aria-label="搜索参数" placeholder="🔍 搜索这张卡的参数"
+          value={paramQuery} onChange={e => setParamQuery(e.target.value)} />
+
+        {search && !grouped.size && !swap && !timing && !dim && !layers && !presets && <small className="ctrl-hint">没有匹配的参数，试试其他关键词。</small>}
+        {renderGroup("content", true)}
+        {renderGroup("layout")}
+        {renderGroup("style")}
+        {swap && (
+          <CollapsibleSection key={search ? "swap-search" : "swap"} title="更换特效" en="SWAP" defaultOpen={!!search}>
+            <small className="ctrl-hint">保留时间和可复用的文案</small>
             <input
               className="ctrl-input"
               type="search"
@@ -507,7 +575,7 @@ export function ParamsPanel({
             />
             <select
               className="ctrl-input kind-select"
-              value={card.kind}
+              aria-label="更换特效" value={card.kind}
               onChange={(e) => onKindChange(e.target.value)}
             >
               {(() => {
@@ -535,102 +603,83 @@ export function ParamsPanel({
                 });
               })()}
             </select>
-          </div>
+          </CollapsibleSection>
         )}
-        {card && onTimeChange && (
-          <div className="ctrl time-ctrl">
-            <div className="ctrl-head">
-              <span>出现 → 消失(秒)</span>
-              <span className="ctrl-val">{(card.end - card.start).toFixed(1)}s</span>
+        {timing && (
+          <CollapsibleSection key={search ? "time-search" : "time"} title="出现与消失" en="TIME" defaultOpen>
+            <div className="ctrl time-ctrl">
+              <div className="ctrl-head">
+                <span>起止时间（秒）</span>
+                <span className="ctrl-val">{(card.end - card.start).toFixed(1)}s</span>
+              </div>
+              <div className="time-fields">
+                <input
+                  type="number"
+                  className="ctrl-input"
+                  step={0.1}
+                  min={0}
+                  aria-label="出现时间（秒）" value={card.start}
+                  onChange={(e) => onTimeChange("start", Number(e.target.value))}
+                />
+                <span className="time-sep">→</span>
+                <input
+                  type="number"
+                  className="ctrl-input"
+                  step={0.1}
+                  min={0}
+                  aria-label="消失时间（秒）" value={card.end}
+                  onChange={(e) => onTimeChange("end", Number(e.target.value))}
+                />
+              </div>
             </div>
-            <div className="time-fields">
+          </CollapsibleSection>
+        )}
+        {dim && (
+          <CollapsibleSection key={search ? "dim-search" : "dim"} title="讲过后处理" en="DIM" defaultOpen={!!search}>
+            <div className="ctrl">
+              <div className="ctrl-head">
+                <span>讲过变浅时刻(秒,空 = 不变浅)</span>
+              </div>
               <input
                 type="number"
                 className="ctrl-input"
                 step={0.1}
                 min={0}
-                value={card.start}
-                onChange={(e) => onTimeChange("start", Number(e.target.value))}
+                placeholder="到这秒后压暗让位,但不退场"
+                value={typeof params.dimAt === "number" ? params.dimAt : ""}
+                onChange={(e) =>
+                  onChange("dimAt", e.target.value === "" ? undefined : Number(e.target.value))
+                }
               />
-              <span className="time-sep">→</span>
-              <input
-                type="number"
-                className="ctrl-input"
-                step={0.1}
-                min={0}
-                value={card.end}
-                onChange={(e) => onTimeChange("end", Number(e.target.value))}
-              />
-            </div>
-          </div>
-        )}
-        {card && (
-          <div className="ctrl">
-            <div className="ctrl-head">
-              <span>讲过变浅时刻(秒,空 = 不变浅)</span>
-            </div>
-            <input
-              type="number"
-              className="ctrl-input"
-              step={0.1}
-              min={0}
-              placeholder="到这秒后压暗让位,但不退场"
-              value={typeof params.dimAt === "number" ? params.dimAt : ""}
-              onChange={(e) =>
-                onChange("dimAt", e.target.value === "" ? undefined : Number(e.target.value))
-              }
-            />
-            {typeof params.dimAt === "number" && (
-              <div className="dim-mode-row">
-                {[
-                  ["both", "变浅+缩小"],
-                  ["fade", "只变浅"],
-                  ["shrink", "只缩小"],
-                ].map(([v, label]) => (
-                  <button
-                    key={v}
-                    className={`dim-mode-btn${((params.dimMode as string) || "both") === v ? " is-on" : ""}`}
-                    onClick={() => onChange("dimMode", v === "both" ? undefined : v)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        <CardPresets key={effect.id} kind={effect.id} controls={all.filter(c=>['style','layout'].includes(groupOf(c)) || c.key==='glassAlpha')} params={params} onApply={patch=>Object.entries(patch).forEach(([k,v])=>onChange(k,v))}/>
-        {/* 四组参数:内容 / 节奏 / 样式 / 落位与大小 */}
-        {GROUP_META.map(({ id, label, en }) => {
-          const items = grouped.get(id);
-          if (!items?.length) return null;
-          return (
-            <section className="pp-sec" key={id}>
-              <div className="pp-sec-head">
-                <span>{label}</span>
-                <i>{en}</i>
-              </div>
-              {items.map((c) =>
-                renderControl(
-                  c,
-                  { ...params, scale: params.scale ?? 1, speed: params.speed ?? 1 },
-                  onChange,
-                  globalBreath,
-                ),
+              {typeof params.dimAt === "number" && (
+                <div className="dim-mode-row">
+                  {[
+                    ["both", "变浅+缩小"],
+                    ["fade", "只变浅"],
+                    ["shrink", "只缩小"],
+                  ].map(([v, label]) => (
+                    <button
+                      key={v}
+                      className={`dim-mode-btn${((params.dimMode as string) || "both") === v ? " is-on" : ""}`}
+                      onClick={() => onChange("dimMode", v === "both" ? undefined : v)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
               )}
-            </section>
-          );
-        })}
+            </div>
+          </CollapsibleSection>
+        )}
+        {presets && <CardPresets kind={effect.id}
+          controls={all.filter(c => ["style", "layout"].includes(groupOf(c)) || c.key === "glassAlpha")}
+          params={params} onApply={patch => Object.entries(patch).forEach(([k, v]) => onChange(k, v))} />}
+        {renderGroup("timing", true)}
 
         {/* 叠放:画布按数组顺序画,排在后面的压在上面。这里只在"同时出现的卡"之间挪,
             跟不见面的卡换先后没有视觉意义。挪到头了按钮自动变灰。 */}
-        {card && onLayer && layer && layer.total > 1 && (
-          <section className="pp-sec">
-            <div className="pp-sec-head">
-              <span>叠放</span>
-              <i>LAYER</i>
-            </div>
+        {layers && (
+          <CollapsibleSection key={search ? "layers-search" : "layers"} title="叠放" en="LAYER" defaultOpen={!!search}>
             <div className="ctrl">
               <div className="video-row">
                 <button
@@ -670,10 +719,10 @@ export function ParamsPanel({
                 这一刻同屏 {layer.total} 张,它排第 {layer.index} 层(第 {layer.total} 层在最上面)
               </div>
             </div>
-          </section>
+          </CollapsibleSection>
         )}
 
-        {card && onDelete && (
+        {!search && card && onDelete && (
           <button className="del-card-btn" onClick={() => onDelete(card.id)}>
             🗑 删除这张卡(Delete)
           </button>

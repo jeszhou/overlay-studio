@@ -65,3 +65,19 @@ test('explicit free subtitle sounds follow cue bounds and leave the default trac
     assert.deepEqual(hits.map(({t, duration, volume}) => [t, duration, volume]), [[1.25, 0.75, 0.3], [2.25, 1.75, 0.3]]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('selected-card sounds use clip time after evaluating absolute cues and relative steps', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'selected-sfx-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'pop.mp3'), 'test');
+    const bounds = {start: 12.5, end: 15.5};
+    const sounds = card => collectSfxPoints([{...bounds, ...card}], dir, {timelineStart: bounds.start});
+    const cues = sounds({kind: 'caption-track', params: {lines: '0|2|画外\n12.75|13.5|第一句\n14|16|第二句',
+      captionSound: 'caption-pop'}});
+    assert.deepEqual(cues.map(p => [p.t, p.duration]), [[0.25, 0.75], [1.5, 1.5]]);
+    const steps = sounds({kind: 'checklist', params: {sfx: 'pop', sfxSync: 'steps', itemTimes: '0|1'}});
+    assert.deepEqual(steps.map(p => p.t), [0, 1]);
+    const early = sounds({kind: 'chapter-bar', params: {sfx: 'pop', sfxOffset: -0.5}});
+    assert.deepEqual(early.map(p => [p.t, p.trimStart]), [[0, 0.5]]);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});

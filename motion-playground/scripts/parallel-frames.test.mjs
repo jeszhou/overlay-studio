@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { selectFrameConcurrency, orderedFrames } from "./parallel-frames.mjs";
+import { createDirectFrameRenderer, selectFrameConcurrency, orderedFrames } from "./parallel-frames.mjs";
 
 const machine = { cpus: 4, memory: 8 * 1024 ** 3 };
 const job = { mode: "timeline", parallelFrames: true, doc: { cards: [{ kind: "caption-track", params: {} }] } };
@@ -18,6 +18,19 @@ test("parallel is explicit and requires the entire supported scene", () => {
 test("low available resources fall back to one page", () => {
   assert.equal(selectFrameConcurrency(job, { ...machine, cpus: 1 }).effective, 1);
   assert.equal(selectFrameConcurrency(job, { ...machine, memory: 1024 ** 3 }).effective, 1);
+});
+test("both workers use absolute timeline time while output numbering starts at zero", async () => {
+  const commits = [[], []], captures = [];
+  const workers = commits.map(times => createDirectFrameRenderer({
+    fps: 30, timelineStart: 27.5,
+    page: {evaluate: async (_, time) => times.push(time)},
+    captureFrame: (file, time) => captures.push([file, time]),
+  }));
+  const frames = [];
+  for await (const {frameIndex, time} of orderedFrames(workers, 3, i => i)) frames.push([frameIndex, time]);
+  assert.deepEqual(commits, [[27.5, 27.5 + 2/30], [27.5 + 1/30]]);
+  assert.deepEqual(frames, [[0, 27.5], [1, 27.5 + 1/30], [2, 27.5 + 2/30]]);
+  assert.deepEqual(captures, frames);
 });
 test("out-of-order completions are delivered in order with no work ahead of the batch", async () => {
   const started = []; let release;

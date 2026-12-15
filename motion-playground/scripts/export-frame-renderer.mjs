@@ -1,7 +1,7 @@
 import { captureExportFrame } from "./capture-export-frame.mjs";
 
 /** The same rational clock drives timeline time, virtual time and the encoder. */
-export function exportFrameClock(fps) {
+export function exportFrameClock(fps, timelineStart = 0) {
   if (typeof fps !== "number" || !Number.isFinite(fps) || fps <= 0)
     throw new Error("导出帧率必须是有限的正数");
   const ntsc = Math.abs(fps - 29.97) < 0.01;
@@ -9,7 +9,8 @@ export function exportFrameClock(fps) {
   return { rate, argument: ntsc ? "30000/1001" : String(fps), intervalMs: 1000 / rate,
     time(frameIndex) {
       if (!Number.isSafeInteger(frameIndex) || frameIndex < 0) throw new Error("帧号必须是非负整数");
-      return frameIndex / rate;
+      // Only the timeline is offset. Encoded frames and CSS steps still start at zero.
+      return timelineStart + frameIndex / rate;
     } };
 }
 
@@ -46,9 +47,9 @@ async function awaitVideoFrames(page, timeoutMs) {
  * This is a correctness fallback, NOT an accelerated random-access renderer.
  * Backward requests require a fresh page/renderer. No overlapping requests on a page.
  */
-export function createExportFrameRenderer({ page, client, fps, fastPng = false,
+export function createExportFrameRenderer({ page, client, fps, timelineStart, fastPng = false,
   captureFrame = (file) => captureExportFrame(page, file, fastPng), resourceTimeoutMs = 5000, frameTimeoutMs = 30_000, onReplayFrame }) {
-  const clock = exportFrameClock(fps);
+  const clock = exportFrameClock(fps, timelineStart);
   let next = 0, busy = false, failed = false;
   return {
     clock,
@@ -60,12 +61,16 @@ export function createExportFrameRenderer({ page, client, fps, fastPng = false,
         let output;
         while (next <= frameIndex) {
           const current = next;
+          const time = clock.time(current);
+          // A fractional start followed by a camera delay can put an exact frame
+          // just below its boundary in __seekVideos' floor((t - delay) * fps).
+          const seekTime = timelineStart ? time + 4 * Number.EPSILON * Math.max(1, time) : time;
           const tA = performance.now();
-          await page.evaluate((t) => {
+          await page.evaluate((t, videoTime) => {
             if (typeof window.__setExportT !== "function") throw new Error("导出页面缺少帧时钟接口");
             window.__setExportT(t);
-            window.__seekVideos?.(t);
-          }, clock.time(current));
+            window.__seekVideos?.(videoTime);
+          }, time, seekTime);
           await awaitVideoFrames(page, resourceTimeoutMs);
           await advanceVirtualFrame(client, clock.intervalMs, frameTimeoutMs);
           const tB = performance.now();
@@ -80,14 +85,14 @@ export function createExportFrameRenderer({ page, client, fps, fastPng = false,
             }
           }, clock.intervalMs);
           // Newly mounted cards may have created video images during this frame.
-          await page.evaluate((t) => window.__seekVideos?.(t), clock.time(current));
+          await page.evaluate((t) => window.__seekVideos?.(t), seekTime);
           await awaitVideoFrames(page, resourceTimeoutMs);
           const tC = performance.now();
-          const png = await captureFrame(current === frameIndex ? file : undefined, clock.time(current));
+          const png = await captureFrame(current === frameIndex ? file : undefined, time);
           const tD = performance.now();
           next++;
           const timing = { render: tB - tA, anim: tC - tB, shot: tD - tC };
-          if (current === frameIndex) output = { png, timing, frameIndex: current, time: clock.time(current) };
+          if (current === frameIndex) output = { png, timing, frameIndex: current, time };
           else await onReplayFrame?.({ frameIndex: current, timing });
         }
         return output;

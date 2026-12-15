@@ -5,12 +5,15 @@ type Job = {
   mode?: string;
   effectId?: string;
   duration?: number;
+  timelineStart?: number;
   params?: Fields;
   doc?: { cam?: string; cards?: { kind: string; start: number; end: number; params?: Fields }[] } | null;
 };
 
 function mediaUses(job: Job, definitions: Definition[]) {
   const duration = job.duration ?? 6;
+  const timelineStart = job.timelineStart ?? 0;
+  const timelineEnd = timelineStart + duration;
   const cards =
     job.mode === "single"
       ? [{ kind: job.effectId, start: 0, end: duration, params: job.params }]
@@ -20,12 +23,17 @@ function mediaUses(job: Job, definitions: Definition[]) {
     typeof src === "string" && /\.(mp4|mov|webm|m4v)(?:\?|$)/i.test(src);
   for (const card of cards) {
     const def = definitions.find((d) => d.id === card.kind);
-    if (!def || card.start - 0.05 >= duration || card.end <= 0) continue;
+    if (!def || card.start - 0.05 >= timelineEnd || card.end <= timelineStart) continue;
     const fields = { ...def.defaults, ...card.params };
-    const end = Math.min(card.end, duration);
+    const end = Math.min(card.end, timelineEnd);
     const cam = fields.camSrc || job.doc?.cam;
-    if (def.controls.some((c) => c.key === "camSrc") && isVideo(cam))
-      uses.push({ src: cam, start: Math.max(0, card.start - 0.05), end, camera: true });
+    if (def.controls.some((c) => c.key === "camSrc") && isVideo(cam)) {
+      // Selected cards sample the project clock minus camDelay. Keep existing
+      // full-export extraction ranges and cache keys when no selection was sent.
+      const delay = job.timelineStart === undefined ? 0 : Number(fields.camDelay) || 0;
+      const start = Math.max(timelineStart, card.start - 0.05);
+      uses.push({ src: cam, start: Math.max(0, start - delay), end: Math.max(0, end - delay), camera: true });
+    }
     for (const { key } of def.controls) {
       const mediaSlot = /^(?:videoSrc|img)(\d*)$/.exec(key);
       const value = fields[key];

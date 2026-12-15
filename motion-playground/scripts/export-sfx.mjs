@@ -6,7 +6,14 @@ import { runFfmpeg, ffmpegFailure } from "./ffmpeg-process.mjs";
 export function collectSfxPoints(cards, sfxDir, opts = {}) {
  const standardDir=path.basename(sfxDir).toLowerCase()==='sfx';
  const publicRoot=standardDir?path.resolve(sfxDir,'..'):path.resolve(sfxDir);
+ const timelineStart = opts.timelineStart ?? 0;
  return cardSoundEvents(cards, opts).flatMap(p=>{
+  // Resolve absolute subtitle cues and card-relative steps before shifting the mix.
+  if (timelineStart > 0) {
+   const trimStart = Math.max(0, timelineStart - p.t);
+   if (trimStart >= p.duration) return [];
+   p = {...p, t: Math.max(0, p.t - timelineStart), trimStart};
+  }
   try {
    const clean=decodeURIComponent(p.file.split(/[?#]/)[0]);
    const file=path.resolve(publicRoot,'.'+(standardDir?clean:clean.replace(/^\/sfx\//,'/')));
@@ -42,6 +49,7 @@ export async function prepareSfxMix(cards, duration, outDir, sfxDir, opts = {}) 
       : `${input(i)}atrim=0:${Math.min(3.2, p.duration ?? 3.2)}` +
         `${p.fadeIn > 0 ? `,afade=t=in:st=0:d=${Math.min(p.fadeIn,p.duration)}` : ''}` +
         `${(p.fadeOut ?? .05) > 0 ? `,afade=t=out:st=${Math.max(0,Math.min(3.2,p.duration)-(p.fadeOut ?? .05))}:d=${Math.min(p.fadeOut ?? .05,p.duration)}` : ''}` +
+        `${p.trimStart > 0 ? `,atrim=start=${p.trimStart.toFixed(6)},asetpts=PTS-STARTPTS` : ''}` +
         `,volume=${p.volume ?? 0.8},adelay=${ms(p.t)}|${ms(p.t)}[s${i}]`,
   );
   const mixIn = points.map((_, i) => `[s${i}]`).join("");

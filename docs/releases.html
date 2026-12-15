@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="v1.4.0 发布说明">
+  <meta name="description" content="下载 Overlay Studio 免费版 v1.5.0，了解新版工作台的效果库筛选、参数搜索、导入与导出菜单。">
   <title>Overlay Studio · 版本发布</title>
   <link rel="alternate" hreflang="zh-CN" href="./releases.html">
   <link rel="alternate" hreflang="en" href="./releases.en.html">
   <meta name="theme-color" content="#09090a">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Overlay Studio · 版本发布">
-  <meta property="og:description" content="v1.4.0 发布说明">
+  <meta property="og:description" content="下载 Overlay Studio 免费版 v1.5.0，了解新版工作台的效果库筛选、参数搜索、导入与导出菜单。">
   <meta property="og:url" content="https://jeszhou.github.io/overlay-studio/releases.html">
   <meta property="og:image" content="https://jeszhou.github.io/overlay-studio/share.png">
   <meta property="og:image:width" content="1280">
@@ -40,38 +40,47 @@
   </header>
   <main class="wrap" id="content" tabindex="-1">
     <section class="release-intro">
-      <p class="edition">版本发布</p>
-      <h1>v1.4.0 发布说明</h1>
+      <p class="edition">免费版 · 正式发布</p>
+      <h1>v1.5.0 新版工作台</h1>
+      <p class="lede">在效果库收藏常用卡，在右栏搜索参数。25 张免费动效卡和 4 个 AI 工具的编排入口保持不变。</p>
       <div class="actions">
-        <a class="button primary" href="https://github.com/jeszhou/overlay-studio/releases/tag/v1.4.0">下载 v1.4.0</a>
-        <a class="button secondary" href="https://github.com/jeszhou/overlay-studio/releases">查看历史版本</a>
+        <a class="button primary" href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-source.zip">下载 v1.5.0 源码 ZIP</a>
+        <a class="button secondary" href="./index.html#install">安装步骤</a>
       </div>
     </section>
 
     <section class="section release-section" aria-labelledby="changes-title">
-      <h2 id="changes-title">这个版本的改动</h2>
+      <h2 id="changes-title">新版怎么用</h2>
       <ul>
-        <li>新增 5 张常用数据动态图：前后两柱 + 涨幅（<code>growth-bars</code>）、环形占比（<code>donut-split</code>）、瀑布图（<code>waterfall-bridge</code>）、雷达画像（<code>radar-profile</code>）、百格华夫（<code>waffle-fill</code>），效果库扩至 25 张。</li>
-        <li>同步更新 AI 编排 Skill（<code>SKILL.md</code> 及各 Agent 入口副本），支持直接命中这 5 张新卡。</li>
+        <li>在「效果库」按内容和手感筛选，点星标收藏。展开「我的」，可以找回收藏和最近用过的卡片。</li>
+        <li>拖动侧栏边缘，给画布留出更多空间。选中卡片后，在右栏搜索「强调色」或「音效」就能找到对应设置。</li>
+        <li>点「导入」载入示例编排、工程包、字幕或视频。打开「全局设置」，分别调整「影响成片」和「仅编辑台」的选项。</li>
+        <li>从「导出」保存工程、导出选中的卡或整条时间轴。需要 WebM 副本时，先在「高级导出选项」勾选「附加 WebM」。</li>
       </ul>
-    </section>
-
-    <section class="section release-section" aria-labelledby="windows-title">
-      <h2 id="windows-title">v1.3.0 Windows 安装与导出验收</h2>
-      <p>Windows 11 ARM64 虚拟机从源码 ZIP 全新安装并启动。使用已校验依赖缓存完成安装，两种导出任务均使用默认渲染模式。四个样片已重新解码核验透明通道和音轨。</p>
-      <table>
-        <thead><tr><th scope="col">旧示例</th><th scope="col">MOV</th><th scope="col">WebM</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">单卡</th><td>78帧<br>1 处音效</td><td>78帧</td></tr>
-          <tr><th scope="row">整条时间轴</th><td>854帧<br>16 处音效</td><td>854帧</td></tr>
-        </tbody>
-      </table>
+      <p><a href="https://github.com/jeszhou/overlay-studio/blob/main/操作指南.md">查看操作指南</a></p>
     </section>
 
     <section class="section release-section" aria-labelledby="download-title">
-      <h2 id="download-title">选择正确的下载包</h2>
-      <p>源码 ZIP 用于本地安装、编辑和导出。dist ZIP 用于静态预览。使用已发布版本时，从 GitHub Releases 选择对应的源码包。</p>
-      <div class="actions"><a class="button secondary" href="./index.html#install">去看安装步骤</a></div>
+      <h2 id="download-title">选哪个下载包</h2>
+      <p>本地安装、编辑和导出请下载<a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-source.zip">源码 ZIP</a>。<a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-dist.zip">dist ZIP</a> 仅用于静态预览。已有旧版请先看<a href="https://github.com/jeszhou/overlay-studio/blob/main/更新指南.md">更新指南</a>，保留原有工程和素材。</p>
+      <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/releases/tag/v1.5.0">GitHub 发布页</a><a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/SHA256SUMS">下载 SHA-256 校验清单</a></p>
+    </section>
+
+    <section class="section release-section" aria-labelledby="history-title">
+      <h2 id="history-title">历史版本</h2>
+      <p><a href="https://github.com/jeszhou/overlay-studio/releases/tag/v1.4.0">下载 v1.4.0</a>。这一版加入前后两柱与涨幅、环形占比、瀑布图、雷达画像和百格华夫，效果库增至 25 张，AI 编排 Skill 同步支持这 5 张图表卡。</p>
+      <details>
+        <summary>v1.3.0 Windows 安装与导出验收记录</summary>
+        <p>Windows 11 ARM64 虚拟机从源码 ZIP 全新安装并启动。使用已校验依赖缓存完成安装，两种导出任务均使用默认渲染模式。四个样片已重新解码核验透明通道和音轨。</p>
+        <table>
+          <thead><tr><th scope="col">旧示例</th><th scope="col">MOV</th><th scope="col">WebM</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">单卡</th><td>78帧<br>1 处音效</td><td>78帧</td></tr>
+            <tr><th scope="row">整条时间轴</th><td>854帧<br>16 处音效</td><td>854帧</td></tr>
+          </tbody>
+        </table>
+      </details>
+      <div class="actions"><a class="button secondary" href="https://github.com/jeszhou/overlay-studio/releases">查看所有版本</a></div>
     </section>
   </main>
   <footer class="site-footer">

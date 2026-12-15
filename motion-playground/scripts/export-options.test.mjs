@@ -66,6 +66,9 @@ test("CLI rejects invalid outputs before launching Chrome or creating exports", 
       [{ outputs: ["webm"] }, /【导出失败原因】outputs/],
       [{ outputs: ["mov"], fastPng: "true" }, /【导出失败原因】fastPng/],
       [{ compatibilityMode: "false" }, /【导出失败原因】compatibilityMode/],
+      [{ mode: "timeline", timelineStart: "12" }, /【导出失败原因】timelineStart/],
+      [{ mode: "timeline", timelineStart: -1 }, /【导出失败原因】timelineStart/],
+      [{ mode: "single", effectId: "checklist", timelineStart: 1 }, /【导出失败原因】timelineStart/],
     ]) {
       fs.writeFileSync(job, JSON.stringify(invalid));
       const run = spawnSync(process.execPath, [path.join(root, "scripts/export-frames.mjs"), job], {

@@ -8,6 +8,7 @@ import { frameProgressReporter } from "./export-progress.mjs";
  * 时钟完全由脚本控制,每帧精确推进 1000/fps 毫秒再截图(omitBackground → 透明)。
  * 用法: node scripts/export-frames.mjs <job.json>
  * job: { effectId, params, fps, duration, base, outputs?, fastPng?, compatibilityMode? }
+ * timeline: { mode: "timeline", doc, timelineStart?, duration, ... } 选中卡保留工程绝对时间。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -40,6 +41,7 @@ if (!jobFile) {
 }
 const job = JSON.parse(fs.readFileSync(jobFile, "utf8"));
 job.mode ??= job.doc ? "timeline" : "single";
+const { timelineStart = 0 } = job;
 let outputs;
 let fastPng;
 let compatibilityMode;
@@ -51,6 +53,8 @@ try {
   fastPng = resolveFastPng(job.fastPng);
   compatibilityMode = resolveCompatibilityMode(job.compatibilityMode);
   exportMode = resolveExportMode(job.exportMode, job.keepFrames);
+  if (!Number.isFinite(timelineStart) || timelineStart < 0 || (timelineStart !== 0 && job.mode !== "timeline"))
+    throw Error("timelineStart 必须是非负的有限秒数，只有时间轴导出可指定非零起点");
   if (!["single", "timeline"].includes(job.mode) ||
     (job.mode === "single" && !/^[a-z0-9][a-z0-9-]*$/.test(job.effectId ?? "")))
   throw Error("无效的导出模式或卡片 ID");
@@ -78,7 +82,7 @@ const RATIO = requestedRatio === "v" || requestedRatio === "4:3" ? requestedRati
 const STAGE = stageSize(RATIO);
 // NTSC 29.97 的真身是 30000/1001(=29.970029970…),写成小数会有微小误差:
 // 帧号/时钟用精确值算,传给 ffmpeg 的帧率用分数字符串,避免它按 2997/100 编码
-const frameClock = exportFrameClock(fps);
+const frameClock = exportFrameClock(fps, timelineStart);
 const FPS = frameClock.rate;
 const FPS_ARG = frameClock.argument;
 const totalFrames = Math.max(1, Math.round(duration * FPS));
@@ -328,7 +332,9 @@ try {
   const soundCards = mode === 'timeline'
     ? (doc?.cards??[]).filter(c=>doc.captionsVisible!==false || c.kind!=='caption-track')
     : [{kind:effectId,start:0,end:duration,params}];
-  if(hasFfmpeg && soundCards.length)preparedSfx=await prepareSfxMix(soundCards,duration,outDir,path.join(ROOT,'public','sfx'),{breath:doc?.breath===true});
+  if (hasFfmpeg && soundCards.length)
+    preparedSfx = await prepareSfxMix(soundCards, duration, outDir, path.join(ROOT, "public", "sfx"),
+      { breath: doc?.breath === true, timelineStart });
 
   async function openRenderPage() {
     // Separate contexts avoid a shared screenshot lock between workers.
@@ -399,9 +405,9 @@ try {
     // 自定义字体加载完再开闸,避免前几帧渲染成回退字体
     await page.evaluate(() => document.fonts.ready).catch(() => {});
 
-    // 冻结时钟 → 开闸 → 从 t=0 逐帧推进
+    // 冻结时钟 → 开闸 → 从导出起点逐帧推进
     await client.send("Emulation.setVirtualTimePolicy", { policy: "pause" });
-    await page.evaluate(() => window.__startExport());
+    await page.evaluate(start => window.__startExport(start), timelineStart);
     return { page, client };
   }
   const workers = await Promise.all(Array.from({ length: renderConcurrency.effective }, () => openRenderPage()));
@@ -451,8 +457,8 @@ try {
   const renderers = workers.map(worker => {
     const captureFrame = createBlankFrameCapture({ page: worker.page, fastPng, candidate, stats: result.screenshotStats });
     return renderConcurrency.effective > 1
-      ? createDirectFrameRenderer({ ...worker, fps, fastPng, captureFrame })
-      : createExportFrameRenderer({ ...worker, fps, fastPng, captureFrame });
+      ? createDirectFrameRenderer({ ...worker, fps, timelineStart, fastPng, captureFrame })
+      : createExportFrameRenderer({ ...worker, fps, timelineStart, fastPng, captureFrame });
   });
   for await (const { png, timing, frameIndex } of orderedFrames(renderers, totalFrames,
     index => streaming ? undefined : path.join(outDir, `frame_${String(index + 1).padStart(6, "0")}.png`))) {
@@ -544,6 +550,7 @@ try {
       `合成说明 · ${name}-${stamp}`,
       "",
       "这条动效层里有 " + camSegs.length + " 段把口播人物烤了进去(运镜/取景类卡片)。",
+      ...(timelineStart > 0 ? [`MOV 开头对齐原工程第 ${timelineStart} 秒，以下时间按原工程标注。`] : []),
       "剪映里这几段要把【原始口播轨盖住】,否则会看到两层人:",
       "",
       ...camSegs.map((s) => `  ${fmt2(s.start)} — ${fmt2(s.end)}   ${s.kind}`),

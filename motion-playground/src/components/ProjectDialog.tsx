@@ -25,7 +25,7 @@ export function ProjectDialog({ name, directory, onSave, onClose }: Props) {
           if (active && dir) setFolder((current) => current || dir);
         })
         .catch(() => {
-          if (active) setError("本地保存服务不可用，可从左栏下载编排 JSON。");
+          if (active) setError("本地保存服务不可用，可从顶栏「导出」下载编排 JSON。");
         });
     return () => {
       active = false;

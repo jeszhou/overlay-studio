@@ -19,7 +19,7 @@ import "./App.css";
  * 只渲染动效本体:透明背景、无视频、无人物、无参考线、无UI。
  * 渲染整条时间轴(&doc=<overlay json>),卡片按 start/end 出现;
  * 动效在导出脚本调用 window.__startExport() 后才开始,
- * 无头浏览器用「虚拟时间」从 t=0 逐帧精确推进。
+ * 无头浏览器用「虚拟时间」从导出起点逐帧精确推进。
  */
 
 function renderCard(
@@ -104,7 +104,7 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
   const [t, setT] = useState(-1);
 
   useEffect(() => {
-    (window as unknown as { __startExport: () => void }).__startExport = () => {
+    (window as unknown as { __startExport: (start?: number) => void }).__startExport = (start = 0) => {
       const t0 = performance.now();
       let raf0: number | null = null;
       const tick = (rafTs: number) => {
@@ -120,7 +120,9 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      setT(0);
+      // 单卡首次挂载时，卡内动画和字幕就应当读到相同的工程时刻。
+      if (start > 0) (window as unknown as { __fxExportMs?: number }).__fxExportMs = start * 1000;
+      setT(start);
     };
     // 时间轴时间由导出脚本每帧显式下发:页面时钟(performance.now)在帧图
     // 加载时会被 Chrome 的虚拟时间偷偷快进(约 +10ms/帧),不可信——

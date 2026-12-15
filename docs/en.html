@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Give AI a timestamped transcript to arrange 25 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.">
+  <meta name="description" content="Let AI match your subtitles to 25 free motion cards. Adjust timing and style in the local editor, then export a transparent MOV with an optional WebM copy.">
   <title>Overlay Studio · Free motion graphics editor</title>
   <link rel="alternate" hreflang="zh-CN" href="./index.html">
   <link rel="alternate" hreflang="en" href="./en.html">
   <meta name="theme-color" content="#09090a">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Overlay Studio · Free motion graphics editor">
-  <meta property="og:description" content="Give AI a timestamped transcript to arrange 25 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.">
+  <meta property="og:description" content="Let AI match your subtitles to 25 free motion cards. Adjust timing and style in the local editor, then export a transparent MOV with an optional WebM copy.">
   <meta property="og:url" content="https://jeszhou.github.io/overlay-studio/en.html">
   <meta property="og:image" content="https://jeszhou.github.io/overlay-studio/share.png">
   <meta property="og:image:width" content="1280">
@@ -42,32 +42,32 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
         <div class="hero-rays" aria-hidden="true"></div>
-        <p class="edition">Free edition · Source available</p>
+        <p class="edition">Free v1.5.0 · Source available</p>
         <h1 id="hero-title">Every line,<em>set in motion.</em></h1>
-        <p class="lede">Give AI a timestamped transcript to arrange 25 free motion cards. Refine them in the local editor and export a transparent MOV or WebM to layer over your footage.</p>
+        <p class="lede">Let AI pick from 25 free motion cards to match your subtitles. Fine-tune each card locally and layer a transparent MOV or WebM over your footage.</p>
         <div class="actions">
           <a class="button primary" href="#install">Install Overlay Studio</a>
           <a class="button secondary" href="./releases.en.html">Releases & downloads</a>
         </div>
       </div>
       <figure class="studio">
-        <img class="hero-art" src="./hero.webp" width="1680" height="920" fetchpriority="high" alt="The free editor showing a donut chart, its settings and a populated timeline">
-        <figcaption><span>OVERLAY / STUDIO</span>Free editor · Effects library</figcaption>
+        <img class="hero-art" src="./hero.webp" width="1680" height="920" fetchpriority="high" alt="The updated free editor showing a donut chart on the canvas, card settings on the right and the timeline below">
+        <figcaption><span>OVERLAY / STUDIO</span>Free edition · Donut chart</figcaption>
       </figure>
     </section>
 
     <section class="section" id="install" aria-labelledby="install-title">
       <h2 id="install-title">Quick start</h2>
-      <p class="intro">Ask an AI tool to check your setup and launch the editor, or follow the steps for your system.</p>
+      <p class="intro">Install v1.5.0 with AI or follow the steps for your system. Upgrading? Read the <a href="https://github.com/jeszhou/overlay-studio/blob/main/更新指南.md">update guide (Chinese)</a> first.</p>
       <div class="install-grid">
         <article class="panel ai-panel">
           <h3>Ask AI to install it</h3>
-          <p>Open the full repository in an AI tool that can run your local terminal. If you have not downloaded it yet, open the parent folder where you want to install it, then share this prompt.</p>
-          <pre id="install-prompt"><code>Install and launch the free edition of Overlay Studio on this computer. Prefer the source already in the current folder.
-If the source is missing, get it from https://github.com/jeszhou/overlay-studio and place it in a new folder.
+          <p>Use an AI tool that can edit local files and run terminal commands. Open the repository root or, if you haven’t downloaded it yet, your preferred installation folder. Send this prompt.</p>
+          <pre id="install-prompt"><code>Install and launch Overlay Studio Free v1.5.0 on this computer. Use the v1.5.0 source in the current folder if available.
+Otherwise, download https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-source.zip and extract it into a new folder.
 Check Node.js (22.12 or later), npm, FFmpeg, and ffprobe. Use official installation methods for missing tools.
 In motion-playground, run npm ci using package-lock.json, then run npm run dev.
-Verify that http://localhost:5177 opens and keep the server running. Tell me the install path, how to restart it, and how to open the demo and export a transparent MOV.</code></pre>
+Verify that http://localhost:5177 opens and keep the server running. Tell me where it is installed, how to restart it, and how to load the demo from 导入 (Import) and export a transparent MOV.</code></pre>
           <div class="copy-row">
             <button type="button" data-copy="install-prompt" data-copied="Copied" data-failed="Select and copy the prompt manually." hidden>Copy install prompt</button>
             <span class="copy-status" role="status"></span>
@@ -75,25 +75,25 @@ Verify that http://localhost:5177 opens and keep the server running. Tell me the
         </article>
         <article class="panel">
           <h3>Install manually</h3>
-          <p>In GitHub Releases, choose <code>*-source.zip</code> under Assets and extract it, or clone with Git. Install Node.js 22.12 or later. Export also requires FFmpeg and ffprobe.</p>
-          <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/releases/latest">Download source ZIP</a><a href="https://nodejs.org/">Download Node.js</a></p>
+          <p>Download and extract the v1.5.0 source ZIP. Install Node.js 22.12 or later. Export also requires FFmpeg and ffprobe.</p>
+          <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/releases/download/v1.5.0/OverlayStudioFree-v1.5.0-source.zip">Download v1.5.0 source ZIP</a><a href="https://nodejs.org/">Download Node.js</a></p>
           <details>
             <summary>Windows</summary>
-            <p>Install FFmpeg in PowerShell and reopen the terminal. Open motion-playground and double-click start-overlay-studio.bat to install and launch.</p>
+            <p>Run this command in PowerShell and reopen the terminal. In the motion-playground folder, double-click start-overlay-studio.bat to install dependencies and launch the editor.</p>
             <pre><code>winget install --id Gyan.FFmpeg -e</code></pre>
           </details>
           <details>
             <summary>macOS</summary>
-            <p>Install FFmpeg with Homebrew, then open motion-playground in the source folder.</p>
+            <p>In Terminal, go to the motion-playground folder. With Homebrew installed, run these commands in order.</p>
             <pre><code>brew install ffmpeg
 npm ci
 npm run dev</code></pre>
           </details>
-          <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/blob/main/安装指南.md">Full install guide (Chinese)</a></p>
+          <p class="text-links"><a href="https://github.com/jeszhou/overlay-studio/blob/main/安装指南.md">Install guide (Chinese)</a><a href="https://github.com/jeszhou/overlay-studio/blob/main/操作指南.md">Editor guide (Chinese)</a></p>
         </article>
       </div>
       <div class="run-callout">
-        <div><h3>Open the editor</h3><p>Keep the terminal running. Open localhost:5177, select 示例 (Demo), play the sample, and choose 导出透明 MOV (Export transparent MOV).</p></div>
+        <div><h3>Export your first sample</h3><p>Keep the terminal running and open the editor. Choose 导入 → 载入示例编排 (Import → Load demo) and press Space to preview. Open 导出 (Export), confirm the output folder, then select 导出透明 MOV (Export transparent MOV).</p></div>
         <a class="button secondary" href="http://localhost:5177/">localhost:5177</a>
       </div>
     </section>
@@ -102,8 +102,8 @@ npm run dev</code></pre>
       <h2 id="workflow-title">Create overlays from your subtitles</h2>
       <ol class="steps">
         <li><h3>Export SRT</h3><p>Export your timestamped subtitles from your video editor.</p></li>
-        <li><h3>Arrange with AI</h3><p>Give your AI tool the full repo and SRT. The bundled overlay-fx-generator Skill produces an overlay JSON.</p></li>
-        <li><h3>Edit and export</h3><p>Import the JSON and footage, refine the cards, and layer the transparent MOV or WebM over your video.</p></li>
+        <li><h3>Arrange with AI</h3><p>Open the repository root in your AI tool. Ask it to use the bundled overlay-fx-generator Skill to turn your SRT into an overlay JSON file.</p></li>
+        <li><h3>Edit and export</h3><p>Import the JSON and footage, then adjust your cards. Open 导出 (Export) to save the project or render a MOV. For a WebM copy, check 附加 WebM under 高级导出选项 (Advanced export options) before rendering.</p></li>
       </ol>
     </section>
   </main>

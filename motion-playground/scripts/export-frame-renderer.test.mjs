@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import test from 'node:test';
 import { advanceVirtualFrame, createExportFrameRenderer, exportFrameClock } from './export-frame-renderer.mjs';
+import { blankFrameCandidate } from './blank-frame-cache.mjs';
 
 function fixture({ pending = 0, shotError, sendError } = {}) {
-  const times = [], captures = [], budgets = [];
+  const times = [], seeks = [], captures = [], budgets = [];
   const client = new EventEmitter();
   client.send = async (_, options) => {
     budgets.push(options.budget);
@@ -12,11 +13,11 @@ function fixture({ pending = 0, shotError, sendError } = {}) {
     queueMicrotask(() => client.emit('Emulation.virtualTimeBudgetExpired'));
   };
   const page = {
-    async evaluate(fn, value) {
+    async evaluate(fn, ...values) {
       const priorWindow = globalThis.window, priorDocument = globalThis.document;
-      globalThis.window = { __setExportT: t => times.push(t), __seekVideos() {}, __pendingVidFrames: () => pending };
+      globalThis.window = { __setExportT: t => times.push(t), __seekVideos: t => seeks.push(t), __pendingVidFrames: () => pending };
       globalThis.document = { getAnimations: () => [] };
-      try { return fn(value); }
+      try { return fn(...values); }
       finally { globalThis.window = priorWindow; globalThis.document = priorDocument; }
     },
     async screenshot(options) {
@@ -25,7 +26,7 @@ function fixture({ pending = 0, shotError, sendError } = {}) {
       return new Uint8Array([captures.length]);
     },
   };
-  return { page, client, times, captures, budgets };
+  return { page, client, times, seeks, captures, budgets };
 }
 
 test('one rational clock keeps NTSC frame time and encoder rate aligned', () => {
@@ -50,6 +51,30 @@ test('forward frame requests preserve every omitted paint and retain only the re
   await renderer.renderFrame(4);
   assert.equal(f.captures.length, 5);
   await assert.rejects(renderer.renderFrame(3), /帧渲染状态错误/);
+});
+
+test('selected timeline starts at the exact card time for rendering, both video seeks and blank checks', async () => {
+  const f = fixture(), start = 12.345, captures = [];
+  const candidate = blankFrameCandidate({mode: 'timeline', doc: {cards: [{kind: 'caption-track', start, end: 14}]}});
+  const renderer = createExportFrameRenderer({ ...f, fps: 29.97, timelineStart: start,
+    captureFrame: (_, t) => captures.push([t, candidate(t)]) });
+  const result = await renderer.renderFrame(1);
+  const times = [start, start + 1001 / 30000];
+  assert.deepEqual(f.times, times);
+  assert.equal(f.seeks.length, 4);
+  f.seeks.forEach((seek, i) => assert.ok(Math.abs(seek - times[Math.floor(i/2)]) < 1e-12));
+  assert.deepEqual(captures, times.map(t => [t, false]));
+  assert.equal(result.frameIndex, 1);
+  assert.equal(result.time, times[1]);
+  assert.deepEqual(f.budgets, [renderer.clock.intervalMs, renderer.clock.intervalMs]);
+});
+
+test('a fractional card start and camera delay do not repeat frames at floating point boundaries', async () => {
+  const f = fixture();
+  const renderer = createExportFrameRenderer({ ...f, fps: 30, timelineStart: 15.25 });
+  await renderer.renderFrame(59);
+  const frames = f.seeks.map(t => Math.floor((t - 1.25) * 30));
+  assert.deepEqual(frames, Array.from({length: 60}, (_, i) => 420 + i).flatMap(n => [n, n]));
 });
 
 test('missing video frames stop before capture instead of producing a stale frame', async () => {

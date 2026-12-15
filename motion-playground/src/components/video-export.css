@@ -31,13 +31,6 @@
 .export-options:disabled { opacity: 0.6; }
 .export-options:disabled .export-option { cursor: default; }
 
-.video-export-dialog {width:min(460px,90vw);max-height:88vh;overflow:auto;background:var(--bg-panel);color:var(--ink);border:1px solid var(--hairline-strong);border-radius:10px;padding:20px}
-.video-export-dialog::backdrop {background:#0008}
-.video-export-dialog form,.video-export-dialog form > label {display:grid;gap:8px}
-.video-export-dialog form {gap:14px}
-.video-export-dialog h2 {margin:0;font-size:18px}
-.video-export-dialog input:not([type=checkbox]),.video-export-dialog select {font:inherit;padding:6px}
-.video-export-dialog footer {display:flex;justify-content:flex-end;gap:8px}
 .export-prog progress {width:100%;accent-color:var(--accent)}
 .export-result {position:fixed;bottom:16px;right:16px;z-index:900;background:var(--bg-panel);color:var(--ink);border:1px solid var(--hairline-strong);border-radius:10px;padding:16px;max-width:min(440px,90vw);display:flex;gap:8px;flex-wrap:wrap;box-shadow:0 8px 30px #0006}
 .export-result span {width:100%;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}

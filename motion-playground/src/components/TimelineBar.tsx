@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { OverlayCard } from "../overlay/types";
 import { kindColor } from "../effects/kindColor";
+import { EFFECTS } from "../effects/registry";
 
 interface TimelineBarProps {
   duration: number;
@@ -13,6 +14,7 @@ interface TimelineBarProps {
   onSelect: (id: string) => void;
   /** 拖动色块 / 拖边缘后写回卡片时间 */
   onTimes: (id: string, start: number, end: number) => void;
+  compact?: boolean;
 }
 
 function fmt(t: number) {
@@ -29,27 +31,28 @@ const MIN_DUR = 0.3;
 const ZOOM_MIN = 1;
 const ZOOM_MAX = 8;
 
-/** 重叠的卡片自动分行:贪心装进第一条放得下的轨道 */
+const labels = new Map(EFFECTS.map(effect => [effect.id, effect.description.split(" · ")[0] || effect.name]));
+
+/** 按画布的叠放顺序从上排到下。同一行允许放多张时间不重叠的卡。 */
 function assignLanes(cards: OverlayCard[]): Map<string, number> {
-  const laneEnds: number[] = [];
-  const map = new Map<string, number>();
-  const sorted = [...cards].sort((a, b) => a.start - b.start);
-  for (const c of sorted) {
-    let lane = laneEnds.findIndex((end) => end <= c.start + 0.001);
-    if (lane === -1) {
-      lane = laneEnds.length;
-      laneEnds.push(0);
+  const lanes = new Map<string, number>();
+  for (let i = cards.length - 1; i >= 0; i--) {
+    const current = cards[i];
+    let lane = 0;
+    for (let j = i + 1; j < cards.length; j++) {
+      const above = cards[j];
+      if (current.end > above.start && current.start < above.end)
+        lane = Math.max(lane, lanes.get(above.id)! + 1);
     }
-    laneEnds[lane] = c.end;
-    map.set(c.id, lane);
+    lanes.set(current.id, lane);
   }
-  return map;
+  return lanes;
 }
 
 /**
  * 底部视频时间线:当前/总时长/显示数 + 缩放 + 多行卡片轨道 + 播放头。
  * 剪映式擦洗:轨道空白处按下 = 跳到该处,按住左右拖 = 白色竖线跟手。
- * 缩放:「− / +」按钮或 ⌘+滚轮(触控板捏合),拉宽后拖边缘改时间更好下手。
+ * 缩放:「− / +」按钮或 Ctrl/⌘+滚轮(触控板捏合),拉宽后拖边缘改时间更好下手。
  * 色块整体拖动 = 平移时间;拖左右边缘 = 改出现/消失;点一下 = 选中并跳过去。
  */
 export function TimelineBar({
@@ -61,6 +64,7 @@ export function TimelineBar({
   onSeek,
   onSelect,
   onTimes,
+  compact = false,
 }: TimelineBarProps) {
   const dur = Math.max(duration, 0.001);
   /** 滚动容器(视口) */
@@ -76,10 +80,23 @@ export function TimelineBar({
     return Number.isFinite(v) && v >= 16 && v <= 44 ? v : 22;
   });
   const [resizing, setResizing] = useState(false);
+  const [dragReadout, setDragReadout] = useState<{ id: string; start: number; end: number } | null>(null);
+  const modKey = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
 
-  const lanes = assignLanes(cards);
+  const lanes = useMemo(() => assignLanes(cards), [cards]);
   const laneCount = Math.max(1, ...Array.from(lanes.values()).map((l) => l + 1));
   const headPct = (Math.min(Math.max(t, 0), dur) / dur) * 100;
+  const span = dur / zoom;
+  const [trackWidth, setTrackWidth] = useState(0);
+  useLayoutEffect(() => {
+    const ro = new ResizeObserver(([entry]) => setTrackWidth(entry.contentRect.width));
+    ro.observe(scrollRef.current!);
+    return () => ro.disconnect();
+  }, []);
+  const interval = span / Math.max(1, Math.min(8, Math.floor(trackWidth / 72)));
+  const tickStep = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(step => step >= interval)
+    ?? Math.ceil(interval / 3600) * 3600;
+  const ticks = Array.from({ length: Math.ceil(dur / tickStep) }, (_, index) => index * tickStep);
 
   /** 顶边抓手:上下拖调整行高(16–44px) */
   const startResize = (e: React.PointerEvent) => {
@@ -213,17 +230,23 @@ export function TimelineBar({
         if (Math.abs(eSnap - (s + len)) < Math.abs(sSnap - s)) s = Math.max(0, eSnap - len);
         else s = sSnap;
         onTimes(card.id, round2(s), round2(s + len));
+        setDragReadout({ id: card.id, start: round2(s), end: round2(s + len) });
       } else if (mode === "start") {
         const s = snap(Math.max(0, s0 + d), noSnap);
-        onTimes(card.id, round2(Math.min(s, e0 - MIN_DUR)), e0);
+        const nextStart = round2(Math.min(s, e0 - MIN_DUR));
+        onTimes(card.id, nextStart, e0);
+        setDragReadout({ id: card.id, start: nextStart, end: e0 });
       } else {
         const en = snap(e0 + d, noSnap);
-        onTimes(card.id, s0, round2(Math.max(en, s0 + MIN_DUR)));
+        const nextEnd = round2(Math.max(en, s0 + MIN_DUR));
+        onTimes(card.id, s0, nextEnd);
+        setDragReadout({ id: card.id, start: s0, end: nextEnd });
       }
     };
     const onUp = () => {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      setDragReadout(null);
       // 没拖动 = 单击:跳到这张卡开头
       if (!moved) onSeek(card.start + 0.01);
     };
@@ -232,7 +255,7 @@ export function TimelineBar({
   };
 
   return (
-    <div className="tlb">
+    <div className={`tlb ${compact ? "is-library" : ""}`}>
       <div
         className={`tlb-resize ${resizing ? "is-drag" : ""}`}
         onPointerDown={startResize}
@@ -249,7 +272,7 @@ export function TimelineBar({
             className="tlb-zoom-btn"
             onClick={() => zoomTo(zoom - 0.5)}
             disabled={zoom <= ZOOM_MIN}
-            title="缩小时间轴(⌘+滚轮)"
+            title={`缩小时间轴(${modKey}+滚轮)`}
           >
             −
           </button>
@@ -258,14 +281,12 @@ export function TimelineBar({
             className="tlb-zoom-btn"
             onClick={() => zoomTo(zoom + 0.5)}
             disabled={zoom >= ZOOM_MAX}
-            title="放大时间轴,方便拖拽(⌘+滚轮)"
+            title={`放大时间轴,方便拖拽(${modKey}+滚轮)`}
           >
             +
           </button>
         </span>
-        <span className="tlb-keys">
-          空格 播放 · ← → ±0.5s · ↑ ↓ 换卡 · ⌘Z 撤销 · Delete 删卡 · 点/拖轨道 跳转
-        </span>
+        <span className="tlb-keys">{compact ? "点击时间轴选择插入位置" : `空格 播放 · ← → ±0.5s · ↑ ↓ 换卡 · ${modKey}+Z 撤销 · Delete 删卡 · 点/拖轨道 跳转`}</span>
       </div>
 
       <div className="tlb-track" ref={scrollRef}>
@@ -275,6 +296,9 @@ export function TimelineBar({
           style={{ width: `${zoom * 100}%` }}
           onPointerDown={startScrub}
         >
+          <div className="tlb-ticks" aria-hidden="true">
+            {ticks.map((tick) => <span key={tick} className="tlb-tick" style={{ left: `${(tick / dur) * 100}%` }}>{fmt(tick)}</span>)}
+          </div>
           {/* 多行卡片轨道(重叠的卡自动上下分行;行高可拖顶边调节) */}
           <div className="tlb-lanes" style={{ height: laneCount * laneH - 4 }}>
             {cards.map((c) => (
@@ -290,9 +314,12 @@ export function TimelineBar({
                   height: laneH - 5,
                   background: kindColor(c.kind),
                 }}
-                title={`${c.kind} ${fmt(c.start)}–${fmt(c.end)}(拖=平移,拖边缘=改起止,Delete=删除)`}
+                title={`${labels.get(c.kind) ?? c.kind} ${fmt(c.start)}–${fmt(c.end)}(拖=平移,拖边缘=改起止,Delete=删除)`}
                 onPointerDown={(e) => startDrag(e, c)}
-              />
+              >
+                <span className="tlb-card-label">{labels.get(c.kind) ?? c.kind}</span>
+                {dragReadout?.id === c.id && <span className="tlb-drag-readout">{fmt(dragReadout.start)}–{fmt(dragReadout.end)}</span>}
+              </div>
             ))}
           </div>
           {/* 刻度条:已播进度 */}
